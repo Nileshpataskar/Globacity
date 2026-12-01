@@ -62,11 +62,17 @@ class PollSerializer(serializers.ModelSerializer):
     total_votes = serializers.SerializerMethodField()
     options = serializers.SerializerMethodField()
     my_vote = serializers.SerializerMethodField()
+    can_vote = serializers.SerializerMethodField()
 
     class Meta:
         model = Poll
-        fields = ['id', 'question', 'description', 'closes_at', 'is_closed', 'one_vote_per_unit', 'total_votes',
-                  'my_vote', 'options', 'created_at']
+        fields = ['id', 'question', 'description', 'closes_at', 'is_closed', 'one_vote_per_unit', 'owners_only',
+                  'can_vote', 'total_votes', 'my_vote', 'options', 'created_at']
+
+    def get_can_vote(self, obj) -> bool:
+        """False for tenants / family on an owners' association vote."""
+        role = self.context.get('membership_role')
+        return not (obj.owners_only and role is not None and role != 'owner')
 
     def get_is_closed(self, obj) -> bool:
         return obj.closes_at <= timezone.now()

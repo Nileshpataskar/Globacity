@@ -10,6 +10,8 @@ def default_community_settings():
         'allow_classifieds': True,
         'allow_forum': True,
         'kid_exit_control': True,
+        # Data retention (PDPL): visitor details are anonymised after this many days. 0 = keep.
+        'visitor_retention_days': 90,
     }
 
 
@@ -27,6 +29,10 @@ class Community(BaseModel):
     timezone = models.CharField(max_length=64, blank=True, help_text='Overrides the city/country timezone')
     # White-label branding
     logo = models.ImageField(upload_to='community-logos/', null=True, blank=True)
+    legal_name = models.CharField(max_length=200, blank=True,
+                                  help_text='Legal name of the billing entity (owners association / management company)')
+    tax_registration_number = models.CharField(max_length=30, blank=True,
+                                               help_text='VAT TRN; printed on tax invoices when VAT is charged')
     primary_color = models.CharField(max_length=9, default='#2563EB')
     secondary_color = models.CharField(max_length=9, default='#0EA5A4')
     settings = models.JSONField(default=default_community_settings, blank=True)
@@ -162,8 +168,10 @@ class StaffMember(BaseModel):
         ADMIN = 'admin', 'Community admin'
         MANAGER = 'manager', 'Facility / community manager'
         GUARD = 'guard', 'Security guard'
-        COMMITTEE = 'committee', 'Committee member'
-        FACILITY = 'facility', 'Facility staff'
+        COMMITTEE = 'committee', 'Board / committee member (read-only)'
+        FINANCE = 'finance', 'Finance admin'
+        AUDITOR = 'auditor', 'Auditor (read-only)'
+        FACILITY = 'facility', 'Technician / facility staff'
         OTHER = 'other', 'Other'
 
     community = models.ForeignKey(Community, on_delete=models.CASCADE, related_name='staff')

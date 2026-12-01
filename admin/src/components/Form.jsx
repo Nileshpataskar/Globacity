@@ -54,7 +54,7 @@ function useRefOptions(fields, communityId) {
  * Generic form. `onSubmit(values)` returns a promise; errors from the API are shown above the fields.
  * Empty optional values are left out; when editing, a blank is sent only if a field was cleared.
  */
-export default function Form({ fields, initial, submitLabel = 'Save', onSubmit, onCancel, intro }) {
+export default function Form({ fields, initial, submitLabel = 'Save', onSubmit, onCancel, intro, readOnly = false }) {
   const { community } = useSession();
   const [values, setValues] = useState(() => Object.fromEntries(fields.map((f) => [f.key, initialValue(f, initial)])));
   const [error, setError] = useState(null);
@@ -191,11 +191,15 @@ export default function Form({ fields, initial, submitLabel = 'Save', onSubmit, 
     <form onSubmit={submit}>
       {intro && <div className="info-box">{intro}</div>}
       {error && <div className="error-box">{error}</div>}
-      {fields.map(renderField)}
-      <div className="row" style={{ marginTop: 8 }}>
-        <button className="btn primary" type="submit" disabled={saving}>{saving ? 'Saving…' : submitLabel}</button>
-        {onCancel && <button className="btn ghost" type="button" onClick={onCancel}>Cancel</button>}
-      </div>
+      <fieldset disabled={readOnly} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+        {fields.map(renderField)}
+      </fieldset>
+      {!readOnly && (
+        <div className="row" style={{ marginTop: 8 }}>
+          <button className="btn primary" type="submit" disabled={saving}>{saving ? 'Saving…' : submitLabel}</button>
+          {onCancel && <button className="btn ghost" type="button" onClick={onCancel}>Cancel</button>}
+        </div>
+      )}
     </form>
   );
 }

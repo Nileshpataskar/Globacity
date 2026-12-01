@@ -11,7 +11,7 @@ import { BrandLoader, useSession } from '../session.jsx';
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export default function Dashboard() {
-  const { community, summaryVersion, isTowerAdmin, user } = useSession();
+  const { community, summaryVersion, isTowerAdmin, user, canWrite } = useSession();
   const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
@@ -50,9 +50,9 @@ export default function Dashboard() {
             {isTowerAdmin ? `Your towers in ${data.community.name}` : `Here's what's happening at ${data.community.name}`}
           </p>
         </div>
-        <button className="btn" onClick={() => go('/r/residents')}><UserCheck size={16} /> Approvals</button>
-        <button className="btn" onClick={() => go('/r/notices')}><Megaphone size={16} /> Post notice</button>
-        <button className="btn primary" onClick={() => go('/bulk-bill')}><ReceiptText size={16} /> Bill all flats</button>
+        {canWrite() && <button className="btn" onClick={() => go('/r/residents')}><UserCheck size={16} /> Approvals</button>}
+        {canWrite() && <button className="btn" onClick={() => go('/r/notices')}><Megaphone size={16} /> Post notice</button>}
+        {canWrite(true) && <button className="btn primary" onClick={() => go('/bulk-bill')}><ReceiptText size={16} /> Bill all flats</button>}
       </div>
 
       <div className="stagger">

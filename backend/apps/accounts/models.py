@@ -18,7 +18,8 @@ DEFAULT_NOTIFICATION_PREFS = {
 }
 
 DEFAULT_PRIVACY_PREFS = {
-    'show_in_directory': True,
+    # Opt-in (PDPL consent): residents appear in the directory only after they switch this on.
+    'show_in_directory': False,
     'show_phone': False,
     'show_unit': True,
     'allow_messages': True,
@@ -67,6 +68,11 @@ class User(AbstractBaseUser, PermissionsMixin):
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False, help_text='Platform admin: can manage countries and communities.')
     date_joined = models.DateTimeField(default=timezone.now)
+    # Two-factor authentication (authenticator app). The secret is stored encrypted.
+    totp_secret = models.TextField(blank=True, editable=False)
+    totp_enabled = models.BooleanField(default=False)
+    #: Set when the person asked to delete their account; personal data is anonymised.
+    anonymized_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     objects = UserManager()
 
@@ -120,3 +126,52 @@ class OTPCode(models.Model):
 
     def matches(self, code: str) -> bool:
         return self.code_hash == hash_code(code)
+
+
+class DeviceSession(models.Model):
+    """One signed-in device. Every token carries its id (``sid``); ending the session signs that device out."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='device_sessions')
+    device = models.CharField(max_length=200, blank=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    two_factor = models.BooleanField(default=False, help_text='Signed in with an authenticator code')
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_seen_at = models.DateTimeField(default=timezone.now)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    revoked_reason = models.CharField(max_length=100, blank=True)
+
+    class Meta:
+        ordering = ['-last_seen_at']
+
+    @property
+    def is_active(self):
+        return self.revoked_at is None
+
+    @classmethod
+    def revoke_all(cls, user, reason, keep=None):
+        qs = cls.objects.filter(user=user, revoked_at__isnull=True)
+        if keep:
+            qs = qs.exclude(pk=keep)
+        return qs.update(revoked_at=timezone.now(), revoked_reason=reason)
+
+
+class ConsentRecord(models.Model):
+    """Recorded consent (PDPL): what the person agreed to or withdrew, which version, when and from where."""
+
+    class Kind(models.TextChoices):
+        TERMS = 'terms', 'Terms of use'
+        PRIVACY = 'privacy', 'Privacy policy'
+        DIRECTORY = 'directory', 'Show me in the resident directory'
+        PHONE = 'phone', 'Show my phone number to residents'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='consents')
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    version = models.CharField(max_length=20, blank=True)
+    granted = models.BooleanField()
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']

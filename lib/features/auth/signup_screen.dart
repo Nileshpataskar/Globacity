@@ -12,6 +12,7 @@ import '../../core/widgets/widgets.dart';
 import '../../data/api/api_client.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
+import '../profile/settings_screens.dart' show openLegalPage;
 
 /// Create an account: details -> OTP verification -> join community.
 class SignupScreen extends ConsumerStatefulWidget {
@@ -36,12 +37,16 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   bool _agreed = false;
   bool _obscure = true;
   bool _busy = false;
+  late final _termsTap = TapGestureRecognizer()..onTap = () => openLegalPage(context, terms: true);
+  late final _privacyTap = TapGestureRecognizer()..onTap = () => openLegalPage(context, terms: false);
 
   @override
   void dispose() {
     for (final c in [_name, _phone, _email, _password, _confirm]) {
       c.dispose();
     }
+    _termsTap.dispose();
+    _privacyTap.dispose();
     super.dispose();
   }
 
@@ -51,7 +56,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   Future<void> _submit(List<CountryOption> countries) async {
     if (!_formKey.currentState!.validate()) return;
     if (!_agreed) {
-      context.showSnack('Please accept the Terms and Privacy Policy');
+      context.showSnack('Please tick the box to agree to the Terms of use and Privacy policy');
       return;
     }
     final phone = '${(_country ?? _defaultCountry(countries)).phoneCode}${_phone.text}';
@@ -59,6 +64,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
           name: _name.text.trim(),
           email: _email.text.trim(),
           password: _password.text,
+          acceptedTerms: _agreed,
         ));
     setState(() => _busy = true);
     try {
@@ -202,15 +208,15 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                           children: [
                             const TextSpan(text: 'I agree to the '),
                             TextSpan(
-                              text: 'Terms',
+                              text: 'Terms of use',
                               style: TextStyle(color: context.scheme.primary, fontWeight: FontWeight.w600),
-                              recognizer: TapGestureRecognizer()..onTap = () => context.push(Routes.terms),
+                              recognizer: _termsTap,
                             ),
                             const TextSpan(text: ' and '),
                             TextSpan(
-                              text: 'Privacy Policy',
+                              text: 'Privacy policy',
                               style: TextStyle(color: context.scheme.primary, fontWeight: FontWeight.w600),
-                              recognizer: TapGestureRecognizer()..onTap = () => context.push(Routes.privacyPolicy),
+                              recognizer: _privacyTap,
                             ),
                           ],
                         )),

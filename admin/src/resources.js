@@ -40,6 +40,15 @@ F.tone = (status) => ({
 F.status = (key = 'status') => (j) => [F.human(j[key]), F.tone(F.s(j, key))];
 F.userName = (j) => (j.user && (j.user.full_name || '').trim()) || (j.user && j.user.phone) || 'Resident';
 
+/* Staff roles: labels match the backend StaffMember.Role choices. */
+export const STAFF_ROLES = ['admin', 'manager', 'guard', 'committee', 'finance', 'auditor', 'facility', 'other'];
+export const STAFF_ROLE_LABELS = {
+  admin: 'Community admin', manager: 'Facility / community manager', guard: 'Security guard',
+  committee: 'Board / committee member (read-only)', finance: 'Finance admin (billing only)', auditor: 'Auditor (read-only)',
+  facility: 'Technician / facility staff', other: 'Other',
+};
+const roleName = (r) => (STAFF_ROLE_LABELS[r] || F.human(r)).replace(/ \(.*\)$/, '');
+
 const UNIT_TYPES = ['apartment', 'villa', 'townhouse', 'office', 'shop'];
 const NOTE = [{ key: 'note', label: 'Note to resident (optional)', type: 'multiline' }];
 
@@ -156,25 +165,26 @@ R.staff = {
   title: 'Staff & roles', path: '/manage/staff/', icon: '🪪', communityOnly: true,
   columns: [
     { label: 'Name', value: (j) => j.name, sub: (j) => j.designation },
-    { label: 'Role', value: (j) => F.human(j.role) },
+    { label: 'Role', value: (j) => roleName(j.role) },
     { label: 'Manages', value: (j) => ((j.tower_names || []).length ? j.tower_names.join(', ') : (['admin', 'manager'].includes(j.role) ? 'Whole community' : '')) },
     { label: 'Phone', value: (j) => j.phone },
     { label: 'Login', badge: (j) => (!j.is_active ? ['Inactive', ''] : j.user ? ['App access', 'success'] : ['Directory only', '']) },
   ],
   titleOf: (j) => j.name,
-  details: (j) => [['Role', F.human(j.role)], ['Manages', (j.tower_names || []).length ? j.tower_names.join(', ') : 'Whole community'],
+  details: (j) => [['Role', roleName(j.role)], ['Manages', (j.tower_names || []).length ? j.tower_names.join(', ') : 'Whole community'],
     ['Designation', j.designation], ['Phone', j.phone], ['Shift', j.shift], ['App login', j.user ? 'Yes (OTP with their phone)' : 'No']],
-  filters: [['All', {}], ['Admins', { role: 'admin' }], ['Managers', { role: 'manager' }], ['Guards', { role: 'guard' }], ['Facility', { role: 'facility' }]],
+  filters: [['All', {}], ['Admins', { role: 'admin' }], ['Managers', { role: 'manager' }], ['Finance', { role: 'finance' }],
+    ['Committee', { role: 'committee' }], ['Auditors', { role: 'auditor' }], ['Guards', { role: 'guard' }], ['Facility', { role: 'facility' }]],
   createLabel: 'Add staff',
-  empty: 'Add community admins, tower admins, guards and facility staff.',
+  empty: 'Add community admins, tower admins, finance admins, board members, auditors, guards and facility staff.',
   fields: [
     { key: 'name', label: 'Name', required: true },
-    { key: 'role', label: 'Role', type: 'choice', required: true, initial: 'admin', choices: ['admin', 'manager', 'guard', 'committee', 'facility', 'other'],
-      labels: { admin: 'Admin', manager: 'Manager', guard: 'Security guard', committee: 'Committee member', facility: 'Facility staff', other: 'Other' } },
+    { key: 'role', label: 'Role', type: 'choice', required: true, initial: 'admin', choices: STAFF_ROLES, labels: STAFF_ROLE_LABELS,
+      hint: 'Board members and auditors can see everything but change nothing. Finance admins can only raise and manage bills.' },
     { key: 'towers', label: 'Only these towers (tower admin)', type: 'refMulti', ref: '/manage/towers/',
       hint: 'Pick towers to make this person a tower admin: they see and approve only those towers. Leave empty for the whole community.' },
     { key: 'user_phone', label: 'App login phone', type: 'phone', createOnly: true,
-      hint: 'With country code, e.g. +919812345678. They log in to this dashboard (admins) or the app (guards) with an OTP on this number.' },
+      hint: 'With country code, e.g. +919812345678. They log in to this dashboard (admins, finance, board, auditors) or the app (guards) with an OTP on this number.' },
     { key: 'phone', label: 'Contact phone', type: 'phone' },
     { key: 'designation', label: 'Designation', hint: 'e.g. Tower A secretary' },
     { key: 'shift', label: 'Shift', hint: 'e.g. Day 8am–8pm' },
@@ -196,7 +206,7 @@ R['emergency-contacts'] = {
 
 // ---------------------------------------------------------------- Finance
 R['charge-types'] = {
-  title: 'Charge types', path: '/manage/charge-types/', icon: '🏷️', communityOnly: true,
+  title: 'Charge types', path: '/manage/charge-types/', icon: '🏷️', communityOnly: true, billing: true,
   columns: [
     { label: 'Name', value: (j) => j.name },
     { label: 'Default amount', value: (j) => F.money(j.default_amount) },
@@ -215,16 +225,18 @@ R['charge-types'] = {
 };
 
 R.invoices = {
-  title: 'Bills', path: '/manage/invoices/', icon: '🧾',
+  title: 'Bills', path: '/manage/invoices/', icon: '🧾', billing: true,
   columns: [
-    { label: 'Bill', value: (j) => j.title, sub: (j) => F.join(j.number, j.period_label) },
+    { label: 'Bill', value: (j) => j.title, sub: (j) => F.join(j.number, j.period_label, j.is_tax_invoice ? 'Tax invoice' : '') },
     { label: 'Flat', value: (j) => j.unit_label },
     { label: 'Total', value: (j) => F.money(j.total, j.currency), sub: (j) => (Number(j.paid_amount) > 0 ? `Paid ${F.money(j.paid_amount, j.currency)}` : '') },
     { label: 'Due', value: (j) => F.date(j.due_date) },
     { label: 'Status', badge: (j) => (j.is_overdue ? ['Overdue', 'danger'] : F.status()(j)) },
   ],
   titleOf: (j) => F.join(j.unit_label, j.title),
-  details: (j) => [['Bill no.', j.number], ['Flat', j.unit_label], ['Period', j.period_label], ['Amount', F.money(j.amount, j.currency)],
+  details: (j) => [
+    ...(j.is_tax_invoice ? [['Document', 'Tax invoice'], ['Issued by', F.join(j.issuer?.name, j.issuer?.address)], ['TRN', j.issuer?.trn]] : []),
+    ['Bill no.', j.number], ['Flat', j.unit_label], ['Period', j.period_label], ['Amount', F.money(j.amount, j.currency)],
     [`${j.tax_name || 'Tax'} (${j.tax_rate}%)`, F.money(j.tax_amount, j.currency)], ['Total', F.money(j.total, j.currency)],
     ['Paid', F.money(j.paid_amount, j.currency)], ['Balance', F.money(j.balance, j.currency)], ['Due', F.date(j.due_date)]],
   filters: [['Unpaid', { status: 'unpaid' }], ['Part paid', { status: 'partially_paid' }], ['Paid', { status: 'paid' }],
@@ -268,7 +280,7 @@ R.payments = {
 };
 
 R.defaulters = {
-  title: 'Defaulters', path: '/manage/defaulters/', icon: '⚠️', idKey: 'unit', searchable: false,
+  title: 'Defaulters', path: '/manage/defaulters/', icon: '⚠️', idKey: 'unit', searchable: false, billing: true,
   columns: [
     { label: 'Flat', value: (j) => j.unit_label, sub: (j) => (j.residents || []).join(', ') },
     { label: 'Overdue', value: (j) => F.money(j.overdue_amount, j.currency) },
@@ -359,19 +371,23 @@ R.polls = {
     { label: 'Question', value: (j) => j.question },
     { label: 'Votes', value: (j) => F.s(j, 'total_votes') },
     { label: 'Closes', value: (j) => F.date(j.closes_at) },
+    { label: 'Who votes', badge: (j) => (j.owners_only ? ['Owners only', 'primary'] : ['All residents', '']) },
     { label: 'Status', badge: (j) => (j.is_closed ? ['Closed', ''] : ['Open', 'success']) },
   ],
   titleOf: (j) => j.question,
   details: (j) => [['Description', j.description],
     ['Results', (j.options || []).map((o) => `${o.label}: ${o.votes} (${Math.round(o.percent || 0)}%)`).join('\n')],
-    ['Voting', j.one_vote_per_unit ? 'One vote per flat' : 'One vote per person']],
-  canEdit: false, createLabel: 'Create poll',
+    ['Voting', j.one_vote_per_unit ? 'One vote per flat' : 'One vote per person'],
+    ['Who votes', j.owners_only ? "Owners only (owners' association vote)" : 'All residents']],
+  createLabel: 'Create poll',
   fields: [
     { key: 'question', label: 'Question', required: true },
     { key: 'description', label: 'Description', type: 'multiline' },
-    { key: 'option_labels', label: 'Options (one per line)', type: 'lines', required: true, hint: 'At least two' },
+    { key: 'option_labels', label: 'Options (one per line)', type: 'lines', required: true, hint: 'At least two', createOnly: true },
     { key: 'closes_at', label: 'Closes on', type: 'datetime', required: true },
     { key: 'one_vote_per_unit', label: 'One vote per flat', type: 'boolean', initial: true },
+    { key: 'owners_only', label: "Owners' association vote: only owners can vote", type: 'boolean',
+      hint: 'Tenants and family members can see the poll but not vote.' },
   ],
 };
 
@@ -596,6 +612,8 @@ R['platform-communities'] = {
     { key: 'city', label: 'City', type: 'ref', ref: '/platform/cities/', refCommunity: false, required: true },
     { key: 'address', label: 'Address', type: 'multiline' },
     { key: 'contact_phone', label: 'Office phone', type: 'phone' },
+    { key: 'legal_name', label: 'Legal name of billing entity', hint: 'Printed on bills; leave empty to use the community name.' },
+    { key: 'tax_registration_number', label: 'VAT TRN', hint: 'Printed on tax invoices.' },
     { key: 'is_active', label: 'Active', type: 'boolean', initial: true },
   ],
 };
@@ -629,12 +647,16 @@ export const COMMUNITY_SETTINGS_FIELDS = [
   { key: 'address', label: 'Address', type: 'multiline' },
   { key: 'contact_phone', label: 'Office phone', type: 'phone' },
   { key: 'contact_email', label: 'Office email' },
+  { key: 'legal_name', label: 'Legal name of billing entity', hint: 'e.g. the owners association. Printed on bills; leave empty to use the community name.' },
+  { key: 'tax_registration_number', label: 'VAT TRN', hint: 'Tax registration number, printed on tax invoices. Bills with tax become tax invoices once this is set.' },
   { key: 'primary_color', label: 'Brand colour', hint: 'Hex, e.g. #2563EB (used in the resident app)' },
   { key: 'secondary_color', label: 'Accent colour', hint: 'Hex, e.g. #0EA5A4' },
   { key: 'settings.require_visitor_approval', label: 'Walk-in visitors need resident approval', type: 'boolean' },
   { key: 'settings.allow_forum', label: 'Community forum', type: 'boolean' },
   { key: 'settings.allow_classifieds', label: 'Buy & sell marketplace', type: 'boolean' },
   { key: 'settings.kid_exit_control', label: 'Kid exit control at the gate', type: 'boolean' },
+  { key: 'settings.visitor_retention_days', label: 'Delete visitor details after (days)', type: 'integer', initial: 90,
+    hint: "Visitors' names, phone numbers, photos and vehicle numbers are erased after this many days. 0 = keep forever." },
 ];
 
 /* Sidebar: [group, [[route, label, resourceKey?]]] */
@@ -651,6 +673,7 @@ export const NAV = [
     ['r/visitor-log', 'Visitor log', 'visitor-log'], ['r/sos', 'SOS alerts', 'sos'], ['r/incidents', 'Incidents', 'incidents']]],
   ['Moderation', [['r/forum', 'Forum', 'forum'], ['r/classifieds', 'Classifieds', 'classifieds']]],
   ['People', [['r/staff', 'Staff & roles', 'staff'], ['r/emergency-contacts', 'Emergency contacts', 'emergency-contacts']]],
+  ['Compliance', [['audit-log', 'Audit log'], ['security', 'Account security']]],
   ['Platform', [['r/platform-communities', 'All communities', 'platform-communities'], ['r/platform-cities', 'Cities', 'platform-cities']]],
 ];
 

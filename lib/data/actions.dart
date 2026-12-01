@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart' show XFile;
 
@@ -234,6 +236,34 @@ class AppActions {
   Future<void> markAllNotificationsRead() async {
     await _api.post('/notifications/read-all/');
     ref.invalidate(notificationsProvider);
+  }
+
+  // Privacy & security ------------------------------------------------------------
+
+  /// Signs another device out of this account.
+  Future<void> signOutDevice(String sessionId) async {
+    await _api.delete('/me/sessions/$sessionId/');
+    ref.invalidate(deviceSessionsProvider);
+  }
+
+  /// Signs out every device except this one. Returns the server's message.
+  Future<String> signOutOtherDevices() async {
+    final res = await _api.post('/me/sessions/sign-out-others/') as Json;
+    ref.invalidate(deviceSessionsProvider);
+    return '${res['detail'] ?? 'Other devices signed out.'}';
+  }
+
+  /// A copy of everything held about you, as readable (indented) JSON text.
+  Future<String> exportMyData() async {
+    final data = await _api.get('/me/export/');
+    return data is String ? data : const JsonEncoder.withIndent('  ').convert(data);
+  }
+
+  /// Closes the account (personal details removed) and signs out on this device. Returns the server's message.
+  Future<String> deleteAccount() async {
+    final res = await _api.post('/me/delete/', data: {'confirm': 'DELETE'}) as Json;
+    await ref.read(sessionProvider.notifier).signOutLocally();
+    return '${res['detail'] ?? 'Your account has been deleted.'}';
   }
 }
 

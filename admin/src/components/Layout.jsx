@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Building2, ChevronsUpDown, LogOut, Menu } from 'lucide-react';
+import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Building2, ChevronsUpDown, LockKeyhole, LogOut, Menu } from 'lucide-react';
 import { api } from '../api.js';
 import { iconFor } from '../icons.js';
 import { NAV, R } from '../resources.js';
@@ -9,12 +9,15 @@ import { Wordmark } from './Brand.jsx';
 
 /** Pages a tower admin can't use (community-wide settings and modules). */
 const COMMUNITY_ONLY_ROUTES = ['settings'];
+/** Pages that work without a selected community. */
+const ACCOUNT_ROUTES = ['/security', '/audit-log'];
 
 const initials = (name) => (name || '?').trim().split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
 
 export default function Layout() {
   const s = useSession();
-  const { community, communities, isTowerAdmin, isPlatformAdmin, summaryVersion } = s;
+  const { community, communities, isTowerAdmin, isPlatformAdmin, summaryVersion, access, twoFactor } = s;
+  const mustSetUp2fa = twoFactor?.code === 'two_factor_setup_required';
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(0);
   const location = useLocation();
@@ -22,15 +25,17 @@ export default function Layout() {
   useEffect(() => setOpen(false), [location]);
 
   useEffect(() => {
-    if (!community) return;
+    if (!community || mustSetUp2fa) return;
     api.get('/manage/summary/', { community: community.id })
       .then((sum) => setPending(sum.counts.pending_approvals || 0))
       .catch(() => setPending(0));
-  }, [community, summaryVersion, location]);
+  }, [community, summaryVersion, location, mustSetUp2fa]);
 
   const visible = (route, key) => {
     const spec = key ? R[key] : null;
     if (spec?.platformOnly) return isPlatformAdmin;
+    if (route === 'audit-log') return access.canAudit;
+    if (route === 'bulk-bill') return s.canWrite(true);
     if (isTowerAdmin && (spec?.communityOnly || COMMUNITY_ONLY_ROUTES.includes(route))) return false;
     return true;
   };
@@ -86,17 +91,24 @@ export default function Layout() {
           </div>
           <div className="spacer" />
           <span className="badge primary plain">{s.roleLabel}</span>
-          <div className="user-box">
+          <Link to="/security" className="user-box" title="Account security: two-factor authentication and signed-in devices">
             <div className="meta">
-              <div style={{ fontWeight: 650 }}>{userName}</div>
-              <div className="small muted">{s.user?.phone}</div>
+              <div style={{ fontWeight: 650, color: 'var(--text)' }}>{userName}</div>
+              <div className="small muted">{s.user?.two_factor_enabled ? '2FA on · ' : ''}{s.user?.phone}</div>
             </div>
-            <span className="avatar" title={userName}>{initials(userName)}</span>
-          </div>
+            <span className="avatar">{initials(userName)}</span>
+          </Link>
           <button className="btn ghost sm" onClick={s.logout} title="Log out"><LogOut size={16} /></button>
         </header>
         <main className="content" key={location.pathname}>
-          {community || location.pathname.startsWith('/r/platform') ? <Outlet /> : (
+          {mustSetUp2fa && location.pathname !== '/security' && <Navigate to="/security" replace />}
+          {mustSetUp2fa && (
+            <div className="alert warning" style={{ cursor: 'default', transform: 'none' }} role="alert">
+              <LockKeyhole size={18} />
+              <span>{twoFactor.detail || 'Turn on two-factor authentication to use the dashboard.'} Management pages stay locked until it is on.</span>
+            </div>
+          )}
+          {community || location.pathname.startsWith('/r/platform') || ACCOUNT_ROUTES.includes(location.pathname) ? <Outlet /> : (
             <div className="card card-pad fade-up">
               <h2>No community yet</h2>
               <p className="muted">

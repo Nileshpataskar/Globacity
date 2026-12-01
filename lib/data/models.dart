@@ -33,7 +33,7 @@ String _snake(String camel) => camel.replaceAllMapped(RegExp('[A-Z]'), (m) => '_
 
 class UserProfile {
   const UserProfile({required this.id, required this.name, required this.phone, required this.email,
-      this.isPlatformAdmin = false, this.avatarUrl});
+      this.isPlatformAdmin = false, this.avatarUrl, this.twoFactorEnabled = false, this.twoFactorSetupRequired = false});
 
   factory UserProfile.fromJson(Json j) => UserProfile(
         id: _str(j['id']),
@@ -42,6 +42,8 @@ class UserProfile {
         email: _str(j['email']),
         isPlatformAdmin: j['is_platform_admin'] == true,
         avatarUrl: _strOrNull(j['avatar']),
+        twoFactorEnabled: j['two_factor_enabled'] == true,
+        twoFactorSetupRequired: j['two_factor_setup_required'] == true,
       );
 
   final String id;
@@ -50,6 +52,36 @@ class UserProfile {
   final String email;
   final bool isPlatformAdmin;
   final String? avatarUrl;
+
+  /// Sign-in asks for a code from an authenticator app.
+  final bool twoFactorEnabled;
+
+  /// An admin who must turn on two-factor authentication (in the web dashboard) to use management features.
+  final bool twoFactorSetupRequired;
+}
+
+/// A device signed in to this account (Profile > Privacy & security).
+class DeviceSession {
+  const DeviceSession({required this.id, required this.device, required this.ipAddress, required this.twoFactor,
+      required this.createdAt, required this.lastSeenAt, required this.isCurrent});
+
+  factory DeviceSession.fromJson(Json j) => DeviceSession(
+        id: _str(j['id']),
+        device: _str(j['device']).isEmpty ? 'Unknown device' : _str(j['device']),
+        ipAddress: _str(j['ip_address']),
+        twoFactor: j['two_factor'] == true,
+        createdAt: _date(j['created_at']),
+        lastSeenAt: j['last_seen_at'] == null ? _date(j['created_at']) : _date(j['last_seen_at']),
+        isCurrent: j['is_current'] == true,
+      );
+
+  final String id;
+  final String device;
+  final String ipAddress;
+  final bool twoFactor;
+  final DateTime createdAt;
+  final DateTime lastSeenAt;
+  final bool isCurrent;
 }
 
 enum ResidentRole { owner, tenant, family }
@@ -501,10 +533,21 @@ class Due {
     required this.dueDate,
     required this.period,
     required this.isOverdue,
+    this.number = '',
+    this.subtotal = 0,
+    this.taxName = '',
+    this.taxRate = 0,
+    this.taxAmount = 0,
+    this.paid = 0,
+    this.isTaxInvoice = false,
+    this.issuerName = '',
+    this.issuerTrn = '',
+    this.issuerAddress = '',
   });
 
   factory Due.fromJson(Json j) {
     final taxRate = _num(j['tax_rate']);
+    final issuer = j['issuer'] is Map ? j['issuer'] as Map : const {};
     return Due(
       id: _str(j['id']),
       title: _str(j['title']),
@@ -515,6 +558,16 @@ class Due {
       dueDate: DateTime.parse(j['due_date'] as String),
       period: _str(j['period_label']),
       isOverdue: j['is_overdue'] == true,
+      number: _str(j['number']),
+      subtotal: _num(j['amount']),
+      taxName: _str(j['tax_name']),
+      taxRate: taxRate,
+      taxAmount: _num(j['tax_amount']),
+      paid: _num(j['paid_amount']),
+      isTaxInvoice: j['is_tax_invoice'] == true,
+      issuerName: _str(issuer['name']),
+      issuerTrn: _str(issuer['trn']),
+      issuerAddress: _str(issuer['address']),
     );
   }
 
@@ -524,6 +577,22 @@ class Due {
   /// Amount still to pay.
   final double amount;
   final double total;
+
+  /// Invoice number, e.g. INV-2026-0001.
+  final String number;
+
+  /// Amount before tax.
+  final double subtotal;
+  final String taxName;
+  final double taxRate;
+  final double taxAmount;
+  final double paid;
+
+  /// VAT was charged and the community has a tax registration number: show it as a "Tax invoice".
+  final bool isTaxInvoice;
+  final String issuerName;
+  final String issuerTrn;
+  final String issuerAddress;
   final String taxLabel;
   final String currency;
   final DateTime dueDate;
@@ -662,7 +731,7 @@ class PollOption {
 
 class Poll {
   const Poll({required this.id, required this.question, required this.options, required this.endsAt,
-      required this.totalVotes, required this.isClosed, this.myVote});
+      required this.totalVotes, required this.isClosed, this.myVote, this.ownersOnly = false, this.canVote = true});
 
   factory Poll.fromJson(Json j) => Poll(
         id: _str(j['id']),
@@ -672,6 +741,8 @@ class Poll {
         totalVotes: (j['total_votes'] as num).toInt(),
         isClosed: j['is_closed'] == true,
         myVote: (j['my_vote'] as num?)?.toInt(),
+        ownersOnly: j['owners_only'] == true,
+        canVote: j['can_vote'] != false,
       );
 
   final String id;
@@ -683,6 +754,12 @@ class Poll {
 
   /// Option id voted by you (or your unit).
   final int? myVote;
+
+  /// Owners' association decision: only flat owners may vote.
+  final bool ownersOnly;
+
+  /// False when you can't vote in this poll (e.g. a tenant in an owners' vote).
+  final bool canVote;
 }
 
 class CommunityEvent {

@@ -115,6 +115,7 @@ class PollViewSet(UnitScopedReadOnlyViewSet):
         ctx = super().get_serializer_context()
         if not getattr(self, 'swagger_fake_view', False) and self.request.user.is_authenticated:
             ctx['unit'] = self.unit
+            ctx['membership_role'] = self.membership.role
         return ctx
 
     @extend_schema(request=VoteSerializer, responses=PollSerializer)
@@ -128,6 +129,8 @@ class PollViewSet(UnitScopedReadOnlyViewSet):
         option = poll.options.filter(pk=s.validated_data['option']).first()
         if option is None:
             raise ValidationError({'option': 'Not an option of this poll.'})
+        if poll.owners_only and self.membership.role != 'owner':
+            raise ValidationError({'detail': "This is an owners' association vote. Only unit owners can vote."})
         if poll.one_vote_per_unit and PollVote.objects.filter(poll=poll, unit=self.unit).exists():
             raise ValidationError({'detail': 'Your unit has already voted.'})
         try:

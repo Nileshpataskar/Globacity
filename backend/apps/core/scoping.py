@@ -24,6 +24,7 @@ from .permissions import (
     community_ids_for,
     has_community_role,
     manager_scope,
+    roles_for_request,
 )
 
 UNIT_HEADER = 'X-Unit-ID'
@@ -138,13 +139,20 @@ class _CommunityRoleViewSetMixin:
     tower_lookup = None
     #: Tower-limited admins may *read* this community-wide list (e.g. charge types, staff to assign tickets to).
     readable_by_tower_admins = False
+    #: More staff roles that may use this manager viewset, e.g. ``FINANCE_ROLES`` on billing.
+    extra_roles = ()
+
+    @property
+    def request_roles(self):
+        """Roles for this request: managers + ``extra_roles``, plus auditors / board members when only reading."""
+        return roles_for_request(self.roles, getattr(self, 'request', None), self.extra_roles)
 
     def get_queryset(self):
         qs = super().get_queryset()
         if is_schema_view(self):
             return qs.none()
         if self.roles == MANAGER_ROLES:
-            full, towers = manager_scope(self.request.user, self.roles)
+            full, towers = manager_scope(self.request.user, self.request_roles)
             if full is not None:
                 q = Q(**{f'{self.community_lookup}__in': full})
                 if towers and self.tower_lookup:
@@ -158,7 +166,7 @@ class _CommunityRoleViewSetMixin:
                 if towers and self.tower_lookup and '__' in self.tower_lookup + self.community_lookup:
                     qs = qs.distinct()
         else:
-            ids = community_ids_for(self.request.user, self.roles)
+            ids = community_ids_for(self.request.user, self.request_roles)
             if ids is not None:
                 qs = qs.filter(**{f'{self.community_lookup}__in': ids})
         community = self.request.query_params.get('community')
@@ -186,9 +194,9 @@ class _CommunityRoleViewSetMixin:
     def assert_can_manage(self, community, tower=None):
         if community is None:
             raise ValidationError({'community': 'This field is required.'})
-        if not has_community_role(self.request.user, community, self.roles):
+        if not has_community_role(self.request.user, community, self.request_roles):
             raise PermissionDenied('You do not manage this community.')
-        if self.roles == MANAGER_ROLES and not can_manage_tower(self.request.user, community, tower, self.roles):
+        if self.roles == MANAGER_ROLES and not can_manage_tower(self.request.user, community, tower, self.request_roles):
             raise PermissionDenied('You only manage some towers of this community.')
 
     def get_create_kwargs(self):

@@ -7,7 +7,8 @@ import 'common.dart';
 
 /// Renders an [AsyncValue]: spinner while loading, error with retry, or [data].
 class AsyncView<T> extends StatelessWidget {
-  const AsyncView({super.key, required this.value, required this.data, this.onRetry, this.compact = false, this.skeleton});
+  const AsyncView({super.key, required this.value, required this.data, this.onRetry, this.compact = false, this.skeleton,
+      this.error});
 
   final AsyncValue<T> value;
   final Widget Function(T data) data;
@@ -19,13 +20,18 @@ class AsyncView<T> extends StatelessWidget {
   /// Custom loading placeholder (defaults to a skeleton list, or skeleton lines when [compact]).
   final Widget? skeleton;
 
+  /// Custom error UI (defaults to the message with a retry button).
+  final Widget Function(Object error)? error;
+
   @override
   Widget build(BuildContext context) {
     return value.when(
       data: data,
       // Skeleton placeholders instead of spinners, so the screen keeps its shape while loading.
       loading: () => skeleton ?? (compact ? const SkeletonLines() : const SkeletonList()),
-      error: (e, _) => compact
+      error: (e, _) => error != null
+          ? error!(e)
+          : compact
           ? Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Row(

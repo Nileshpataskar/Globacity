@@ -144,6 +144,7 @@ class _DueCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = due;
     return AppCard(
+      onTap: () => showInvoiceDetails(context, d),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -186,6 +187,71 @@ class _DueCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Invoice breakdown. A tax invoice shows the "Tax invoice" heading, the issuer and its TRN, with VAT on its own line.
+void showInvoiceDetails(BuildContext context, Due d) {
+  Widget line(String label, String value, {bool strong = false}) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+        child: Row(
+          children: [
+            Expanded(child: Text(label, style: strong ? context.text.titleSmall : context.text.bodyMedium)),
+            Text(value, style: strong ? context.text.titleMedium : context.text.bodyMedium),
+          ],
+        ),
+      );
+  final rate = d.taxRate.toStringAsFixed(d.taxRate % 1 == 0 ? 0 : 2);
+  showAppSheet(
+    context,
+    title: d.isTaxInvoice ? 'Tax invoice' : 'Invoice',
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (d.isTaxInvoice) ...[
+          AppCard(
+            color: context.palette.surfaceAlt,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(d.issuerName, style: context.text.titleSmall),
+                if (d.issuerTrn.isNotEmpty) Text('TRN ${d.issuerTrn}', style: context.text.bodyMedium),
+                if (d.issuerAddress.isNotEmpty) Text(d.issuerAddress, style: context.text.bodySmall),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
+        if (d.number.isNotEmpty) InfoRow(icon: Icons.tag_rounded, label: 'Invoice no.', value: d.number),
+        InfoRow(icon: Icons.receipt_rounded, label: 'For', value: [d.title, d.period].where((e) => e.isNotEmpty).join(' · ')),
+        InfoRow(icon: Icons.event_rounded, label: 'Due date', value: Fmt.date(d.dueDate)),
+        const SizedBox(height: AppSpacing.md),
+        AppCard(
+          child: Column(
+            children: [
+              line('Amount', Fmt.money(d.subtotal, d.currency)),
+              if (d.taxAmount > 0)
+                line('${d.taxName.isEmpty ? 'Tax' : d.taxName} ($rate%)', Fmt.money(d.taxAmount, d.currency)),
+              const Divider(),
+              line('Total', Fmt.money(d.total, d.currency), strong: true),
+              if (d.paid > 0) ...[
+                line('Paid', '- ${Fmt.money(d.paid, d.currency)}'),
+                line('Left to pay', Fmt.money(d.amount, d.currency), strong: true),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        if (d.amount > 0)
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(context);
+              context.push(Routes.pay([d.id]));
+            },
+            child: Text('Pay ${Fmt.money(d.amount, d.currency)}'),
+          ),
+      ],
+    ),
+  );
 }
 
 class _StatementTab extends ConsumerWidget {

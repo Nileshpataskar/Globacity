@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, Building2, KeyRound, ReceiptText, ShieldCheck, Smartphone, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Building2, KeyRound, LockKeyhole, ReceiptText, ShieldCheck, Smartphone, Users } from 'lucide-react';
 import { api, tokens } from '../api.js';
 import { useSession } from '../session.jsx';
 import { BrandMark, Wordmark } from './Brand.jsx';
@@ -15,6 +15,9 @@ export default function Login() {
   const [codeSent, setCodeSent] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+  // Second step for accounts with two-factor authentication: {ticket, detail}
+  const [twoFactor, setTwoFactor] = useState(null);
+  const [authCode, setAuthCode] = useState('');
 
   const attempt = async (fn) => {
     setBusy(true);
@@ -29,13 +32,43 @@ export default function Login() {
   };
 
   const signedIn = async (res) => {
+    if (res.two_factor_required) {
+      setAuthCode('');
+      setTwoFactor({ ticket: res.ticket, detail: res.detail });
+      return;
+    }
     tokens.save(res.access, res.refresh);
     await reload();
   };
 
+  const SIGN_IN = { auth: false, device: true };
+
   const loginPassword = (e) => {
     e.preventDefault();
-    attempt(async () => signedIn(await api.post('/auth/login/', { identifier: identifier.trim(), password }, { auth: false })));
+    attempt(async () => signedIn(await api.post('/auth/login/', { identifier: identifier.trim(), password }, SIGN_IN)));
+  };
+
+  const restart = (message = null) => {
+    setTwoFactor(null);
+    setAuthCode('');
+    setCodeSent(null);
+    setCode('');
+    setError(message);
+  };
+
+  const verifyTwoFactor = (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    api.post('/auth/2fa/verify/', { ticket: twoFactor.ticket, code: authCode.replace(/\s/g, '') }, SIGN_IN)
+      .then(signedIn)
+      .then(() => setBusy(false))
+      .catch((err) => {
+        setBusy(false);
+        // The ticket lasts 5 minutes: start again from the password / phone code.
+        if (err.code === 'ticket') restart(err.data?.ticket?.[0] || err.data?.ticket || 'Sign-in expired. Please start again.');
+        else setError(err.message);
+      });
   };
 
   const sendCode = (e) => {
@@ -48,7 +81,7 @@ export default function Login() {
 
   const verify = (e) => {
     e.preventDefault();
-    attempt(async () => signedIn(await api.post('/auth/otp/verify/', { phone: phone.replace(/\s/g, ''), code: code.trim() }, { auth: false })));
+    attempt(async () => signedIn(await api.post('/auth/otp/verify/', { phone: phone.replace(/\s/g, ''), code: code.trim() }, SIGN_IN)));
   };
 
   return (
@@ -77,19 +110,45 @@ export default function Login() {
 
       <main className="login-pane">
         <div className="login-card fade-up">
-          <h2>Welcome back</h2>
-          <p className="muted" style={{ margin: '6px 0 22px' }}>Sign in as a community admin, tower admin or manager.</p>
-          <div className="tabs" style={{ marginBottom: 20 }}>
-            <button className={mode === 'password' ? 'active' : ''} onClick={() => { setMode('password'); setError(null); }}>
-              <KeyRound size={15} /> Password
-            </button>
-            <button className={mode === 'otp' ? 'active' : ''} onClick={() => { setMode('otp'); setError(null); }}>
-              <Smartphone size={15} /> Phone code
-            </button>
-          </div>
+          {twoFactor ? (
+            <>
+              <span className="page-icon" style={{ marginBottom: 16 }}><LockKeyhole size={22} /></span>
+              <h2>Two-step verification</h2>
+              <p className="muted" style={{ margin: '6px 0 22px' }}>
+                {twoFactor.detail || 'Enter the 6-digit code from your authenticator app.'}
+              </p>
+            </>
+          ) : (
+            <>
+              <h2>Welcome back</h2>
+              <p className="muted" style={{ margin: '6px 0 22px' }}>Sign in as a community admin, tower admin, manager, finance admin or auditor.</p>
+              <div className="tabs" style={{ marginBottom: 20 }}>
+                <button className={mode === 'password' ? 'active' : ''} onClick={() => { setMode('password'); setError(null); }}>
+                  <KeyRound size={15} /> Password
+                </button>
+                <button className={mode === 'otp' ? 'active' : ''} onClick={() => { setMode('otp'); setError(null); }}>
+                  <Smartphone size={15} /> Phone code
+                </button>
+              </div>
+            </>
+          )}
           {(error || sessionError) && <div className="error-box">{error || sessionError}</div>}
 
-          {mode === 'password' ? (
+          {twoFactor ? (
+            <form onSubmit={verifyTwoFactor}>
+              <label className="field"><span>Authenticator code</span>
+                <input type="text" inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={7} placeholder="123456"
+                  className="code-input" value={authCode} onChange={(e) => setAuthCode(e.target.value.replace(/[^\d ]/g, ''))} required />
+                <small className="hint">Open Google Authenticator or Microsoft Authenticator and enter the current code for GlobaCity.</small>
+              </label>
+              <button className="btn primary block" disabled={busy || authCode.replace(/\s/g, '').length < 6}>
+                {busy ? 'Verifying…' : <>Verify &amp; sign in <ArrowRight size={17} /></>}
+              </button>
+              <button type="button" className="btn ghost block" style={{ marginTop: 8 }} onClick={() => restart()}>
+                <ArrowLeft size={16} /> Back to sign in
+              </button>
+            </form>
+          ) : mode === 'password' ? (
             <form onSubmit={loginPassword}>
               <label className="field"><span>Username, phone or email</span>
                 <input type="text" autoFocus value={identifier} onChange={(e) => setIdentifier(e.target.value)} placeholder="admin" required />

@@ -9,6 +9,7 @@ import '../features/auth/onboarding_screen.dart';
 import '../features/auth/otp_screen.dart';
 import '../features/auth/signup_screen.dart';
 import '../features/auth/splash_screen.dart';
+import '../features/auth/two_factor_screen.dart';
 import '../features/community/classifieds_screen.dart';
 import '../features/community/community_screen.dart';
 import '../features/community/directory_screen.dart';
@@ -61,6 +62,7 @@ class Routes {
   static const onboarding = '/onboarding';
   static const login = '/login';
   static const otp = '/otp';
+  static const twoFactor = '/two-factor';
   static const signup = '/signup';
   static const forgotPassword = '/forgot-password';
   static const joinCommunity = '/join-community';
@@ -100,6 +102,7 @@ class Routes {
   static const editProfile = '/edit-profile';
   static const notificationSettings = '/settings/notifications';
   static const privacySettings = '/settings/privacy';
+  static const signedInDevices = '/settings/devices';
   static const terms = '/legal/terms';
   static const privacyPolicy = '/legal/privacy';
   static String chat(String conversationId, String name) => '/chat/$conversationId?name=${Uri.encodeComponent(name)}';
@@ -149,6 +152,7 @@ final appRouter = GoRouter(
     _page(Routes.onboarding, (_) => const OnboardingScreen()),
     _page(Routes.login, (_) => const LoginScreen()),
     _page(Routes.otp, (s) => OtpScreen(phone: s.uri.queryParameters['to'] ?? '', devCode: s.uri.queryParameters['dev'])),
+    _page(Routes.twoFactor, (s) => s.extra is String ? TwoFactorScreen(ticket: s.extra as String) : const LoginScreen()),
     _page(Routes.forgotPassword, (_) => const ForgotPasswordScreen()),
     _page(Routes.signup, (s) => SignupScreen(
           initialPhone: s.uri.queryParameters['phone'],
@@ -233,6 +237,7 @@ final appRouter = GoRouter(
     _page(Routes.editProfile, (_) => const EditProfileScreen()),
     _page(Routes.notificationSettings, (_) => const NotificationSettingsScreen()),
     _page(Routes.privacySettings, (_) => const PrivacySettingsScreen()),
+    _page(Routes.signedInDevices, (_) => const SignedInDevicesScreen()),
     _page('/legal/:type', (s) => LegalScreen(isTerms: s.pathParameters['type'] == 'terms')),
     _page('/chat/:id', (s) => ChatScreen(conversationId: s.pathParameters['id']!, name: s.uri.queryParameters['name'] ?? 'Chat')),
   ],

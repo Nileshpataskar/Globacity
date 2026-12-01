@@ -188,7 +188,7 @@ class ManageSummaryView(APIView):
         from apps.gate.models import Incident, SOSAlert, Visitor
         from apps.helpdesk.models import Ticket
 
-        from .permissions import MANAGER_ROLES, has_community_role, manager_scope
+        from .permissions import MANAGER_ROLES, has_community_role, manager_scope, roles_for_request
         from .scoping import parse_uuid
         from .utils import community_today
 
@@ -197,9 +197,13 @@ class ManageSummaryView(APIView):
             raise ValidationError({'community': 'This field is required.'})
         community = Community.objects.select_related('city__country__currency').filter(
             pk=parse_uuid(cid, 'community')).first()
-        if community is None or not has_community_role(request.user, community, MANAGER_ROLES):
+        roles = roles_for_request(MANAGER_ROLES, request)
+        if community is None or not has_community_role(request.user, community, roles):
             raise PermissionDenied('You do not manage this community.')
-        full, my_towers = manager_scope(request.user)
+        from apps.accounts.security import enforce_admin_2fa
+
+        enforce_admin_2fa(request)
+        full, my_towers = manager_scope(request.user, roles)
         whole = full is None or community.pk in full
         towers = community.towers.all() if whole else community.towers.filter(pk__in=my_towers)
 
@@ -262,3 +266,28 @@ class ManageSummaryView(APIView):
             },
             'towers': per_tower,
         })
+
+
+class RetentionJobView(APIView):
+    """Daily data-retention job for a free scheduler (GitHub Actions, cron-job.org). Needs header X-Job-Token."""
+
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+
+    @extend_schema(request=None, responses=dict, tags=['General'])
+    def post(self, request):
+        import hmac
+
+        from django.conf import settings
+
+        from .retention import run_retention
+
+        token = settings.RETENTION_JOB_TOKEN
+        if not token or not hmac.compare_digest(token, request.headers.get('X-Job-Token', '')):
+            return Response({'detail': 'Not allowed.'}, status=403)
+        report = run_retention()
+        from apps.audit.services import record
+
+        record(action='retention_run', actor_label='retention job', object_type='internal/retention', method='POST',
+               path=request.path, status_code=200, details=report)
+        return Response(report)

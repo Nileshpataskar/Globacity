@@ -2,17 +2,67 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+
+import '../../app/router.dart';
 
 import '../../core/theme/app_spacing.dart';
 import '../../core/utils/context_ext.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/widgets.dart';
+import '../../data/api/api_client.dart';
 import '../../data/manage.dart';
 import '../../data/models.dart';
+import '../../data/providers.dart';
 
 /// Generic list / form / action screens driven by a [ResourceSpec]. Every management
 /// area (towers, staff, notices, invoices...) is described as a spec in resources.dart.
+
+// ---------------------------------------------------------------------------
+// Errors
+// ---------------------------------------------------------------------------
+
+/// Error state for management screens. Explains the two-factor rules for admins clearly:
+/// `two_factor_required` (sign in again with the authenticator code) and `two_factor_setup_required`
+/// (turn on two-factor authentication in the web admin dashboard; not possible in the app).
+class ManageErrorView extends ConsumerWidget {
+  const ManageErrorView({super.key, required this.error, this.onRetry});
+
+  final Object error;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final e = error;
+    if (e is ApiException && e.needsTwoFactorSignIn) {
+      return EmptyState(
+        icon: Icons.verified_user_outlined,
+        title: 'Sign in again with your code',
+        message: 'Your account uses two-step sign-in. For security, management features need a sign-in with the '
+            '6-digit code from your authenticator app. Log out, sign in again and enter the code when asked.',
+        action: 'Log out and sign in again',
+        onAction: () async {
+          await ref.read(sessionProvider.notifier).logout();
+          if (context.mounted) context.go(Routes.login);
+        },
+      );
+    }
+    if (e is ApiException && e.needsTwoFactorSetup) {
+      return EmptyState(
+        icon: Icons.admin_panel_settings_outlined,
+        title: 'Turn on two-step sign-in',
+        message: 'Admin accounts need two-factor authentication before they can use management features. '
+            'This can\'t be set up in the app: open the admin dashboard on the web, go to Security and turn it on, '
+            'then sign in here again.',
+        action: onRetry == null ? null : 'I\'ve turned it on',
+        onAction: onRetry,
+      );
+    }
+    return EmptyState(icon: Icons.cloud_off_rounded, title: "Couldn't load", message: '$e',
+        action: onRetry == null ? null : 'Retry', onAction: onRetry);
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Specs
@@ -398,10 +448,7 @@ class _ResourceListScreenState extends ConsumerState<ResourceListScreen> {
                 if (snap.connectionState != ConnectionState.done) {
                   return const Padding(padding: EdgeInsets.all(48), child: Center(child: CircularProgressIndicator()));
                 }
-                if (snap.hasError) {
-                  return EmptyState(icon: Icons.cloud_off_rounded, title: "Couldn't load", message: '${snap.error}',
-                      action: 'Retry', onAction: _reload);
-                }
+                if (snap.hasError) return ManageErrorView(error: snap.error!, onRetry: _reload);
                 final items = snap.data!;
                 if (items.isEmpty) {
                   return EmptyState(icon: spec.icon, title: 'Nothing here yet', message: spec.emptyMessage);

@@ -30,6 +30,8 @@ class Poll(BaseModel):
     description = models.TextField(blank=True)
     closes_at = models.DateTimeField()
     one_vote_per_unit = models.BooleanField(default=True)
+    owners_only = models.BooleanField(default=False,
+                                      help_text="Owners' association vote: only unit owners can vote (not tenants or family)")
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='+')
 
     class Meta:

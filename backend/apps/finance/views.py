@@ -13,7 +13,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.communities.models import Community, Membership, Unit
-from apps.core.permissions import has_community_role, manager_scope
+from apps.core.permissions import FINANCE_ROLES, has_community_role, manager_scope
 from apps.core.scoping import ManageReadOnlyViewSet, ManageViewSet, UnitScopedMixin, UnitScopedReadOnlyViewSet
 from apps.notifications.models import Notification
 from apps.notifications.service import notify_unit
@@ -198,6 +198,7 @@ class PaymentWebhookView(APIView):
 
 
 class ManageChargeTypeViewSet(ManageViewSet):
+    extra_roles = FINANCE_ROLES
     readable_by_tower_admins = True
     serializer_class = ChargeTypeSerializer
     queryset = ChargeType.objects.all()
@@ -205,6 +206,7 @@ class ManageChargeTypeViewSet(ManageViewSet):
 
 
 class ManageInvoiceViewSet(ManageViewSet):
+    extra_roles = FINANCE_ROLES
     queryset = Invoice.objects.select_related('unit__tower', 'currency')
     tower_lookup = 'unit__tower'
     filterset_fields = {'status': ['exact'], 'unit': ['exact'], 'unit__tower': ['exact'], 'due_date': ['gte', 'lte'],
@@ -240,9 +242,9 @@ class ManageInvoiceViewSet(ManageViewSet):
         community = Community.objects.select_related('city__country__currency').filter(pk=d['community']).first()
         if community is None:
             raise ValidationError({'community': 'Not found.'})
-        if not has_community_role(request.user, community, self.roles):
+        if not has_community_role(request.user, community, self.request_roles):
             raise PermissionDenied('You do not manage this community.')
-        full, my_towers = manager_scope(request.user, self.roles)
+        full, my_towers = manager_scope(request.user, self.request_roles)
         whole_community = full is None or community.pk in full
         if d.get('tower') and not whole_community and d['tower'].pk not in my_towers:
             raise PermissionDenied('You only manage some towers of this community.')
@@ -314,6 +316,7 @@ class ManageInvoiceViewSet(ManageViewSet):
 
 
 class ManagePaymentViewSet(ManageReadOnlyViewSet):
+    extra_roles = FINANCE_ROLES
     serializer_class = PaymentSerializer
     queryset = Payment.objects.select_related('unit__tower', 'user').prefetch_related('allocations__invoice')
     filterset_fields = {'status': ['exact'], 'method': ['exact'], 'unit': ['exact'], 'community': ['exact'],
@@ -340,6 +343,7 @@ def defaulters_for(invoices):
 
 
 class ManageDefaulterViewSet(ManageReadOnlyViewSet):
+    extra_roles = FINANCE_ROLES
     """Units with overdue invoices, highest amount first."""
 
     serializer_class = DefaulterSerializer
@@ -371,7 +375,7 @@ class ManageDefaulterViewSet(ManageReadOnlyViewSet):
         community = Community.objects.filter(pk=s.validated_data['community']).first()
         if community is None:
             raise ValidationError({'community': 'Not found.'})
-        if not has_community_role(request.user, community, self.roles):
+        if not has_community_role(request.user, community, self.request_roles):
             raise PermissionDenied('You do not manage this community.')
         qs = self.overdue().filter(community=community)  # already limited to the caller's towers
         if s.validated_data.get('units'):

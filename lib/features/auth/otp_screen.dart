@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import 'auth_scaffold.dart';
+import 'code_input.dart';
+import '../../app/router.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/utils/context_ext.dart';
 import '../../core/widgets/widgets.dart';
@@ -63,11 +65,17 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
 
   Future<void> _verify() async {
     setState(() => _verifying = true);
+    String? ticket;
     final ok = await runAction(context, () async {
       final session = ref.read(sessionProvider.notifier);
       final signup = ref.read(pendingSignupProvider);
-      await session.verifyOtp(widget.phone, _controller.text, fullName: signup?.name,
-          purpose: signup != null ? 'signup' : 'login');
+      ticket = await session.verifyOtp(widget.phone, _controller.text, fullName: signup?.name,
+          purpose: signup != null ? 'signup' : 'login', acceptTerms: signup?.acceptedTerms ?? false);
+      if (ticket != null) {
+        // Two-factor account: the authenticator code comes next; sign-up details don't apply to an existing account.
+        ref.read(pendingSignupProvider.notifier).set(null);
+        return true;
+      }
       if (signup != null) {
         ref.read(pendingSignupProvider.notifier).set(null);
         try {
@@ -80,6 +88,11 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       return true;
     });
     if (!mounted) return;
+    if (ok == true && ticket != null) {
+      setState(() => _verifying = false);
+      context.pushReplacement(Routes.twoFactor, extra: ticket);
+      return;
+    }
     if (ok == true) {
       if (_signupWarning != null) context.showSnack(_signupWarning!);
       try {
@@ -136,46 +149,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                 ),
               ],
               const SizedBox(height: AppSpacing.xxl),
-              GestureDetector(
-                onTap: () => _focus.requestFocus(),
-                child: Stack(
-                  children: [
-                    Opacity(
-                      opacity: 0,
-                      child: TextField(
-                        controller: _controller,
-                        focusNode: _focus,
-                        autofocus: true,
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
-                        onSubmitted: (_) => code.length == 6 ? _verify() : null,
-                      ),
-                    ),
-                    Row(
-                      children: List.generate(6, (i) {
-                        final filled = i < code.length;
-                        final active = i == code.length && _focus.hasFocus;
-                        return Expanded(
-                          child: Container(
-                            height: 56,
-                            margin: EdgeInsetsDirectional.only(end: i == 5 ? 0 : AppSpacing.sm),
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: context.scheme.surface,
-                              borderRadius: AppRadius.fieldRadius,
-                              border: Border.all(
-                                color: active || filled ? context.scheme.primary : context.palette.border,
-                                width: active ? 1.8 : 1,
-                              ),
-                            ),
-                            child: Text(filled ? code[i] : '', style: context.text.headlineSmall),
-                          ),
-                        );
-                      }),
-                    ),
-                  ],
-                ),
-              ),
+              CodeInput(controller: _controller, focusNode: _focus, onSubmitted: (_) => _verify()),
               const SizedBox(height: AppSpacing.xl),
               Center(
                 child: _seconds > 0

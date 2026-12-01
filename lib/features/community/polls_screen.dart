@@ -84,7 +84,9 @@ class _PollCardState extends ConsumerState<PollCard> {
   Widget build(BuildContext context) {
     final myVote = _myVote ?? poll.myVote;
     final voted = myVote != null;
-    final showResults = poll.isClosed || voted;
+    // People who can't vote (e.g. tenants in an owners' vote) still see the results.
+    final blocked = !poll.canVote && !poll.isClosed && !voted;
+    final showResults = poll.isClosed || voted || blocked;
     // Include an optimistic vote in the numbers until the refreshed poll arrives.
     final optimistic = _myVote != null && poll.myVote == null;
     final total = poll.totalVotes + (optimistic ? 1 : 0);
@@ -101,6 +103,10 @@ class _PollCardState extends ConsumerState<PollCard> {
             children: [
               StatusChip(label: status, tone: poll.isClosed ? Tone.neutral : Tone.success,
                   icon: poll.isClosed ? Icons.lock_outline_rounded : Icons.schedule_rounded),
+              if (poll.ownersOnly) ...[
+                const SizedBox(width: AppSpacing.xs),
+                const Flexible(child: StatusChip(label: "Owners' vote", tone: Tone.info, icon: Icons.key_rounded)),
+              ],
               const Spacer(),
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 250),
@@ -118,9 +124,12 @@ class _PollCardState extends ConsumerState<PollCard> {
                   ? (voted ? 'Final results · your vote is marked' : 'Final results')
                   : voted
                       ? 'You voted · results so far'
-                      : 'Tap an option to vote',
-              key: ValueKey('$voted${poll.isClosed}'),
-              style: context.text.bodySmall?.copyWith(color: voted ? context.palette.success : context.palette.textMuted),
+                      : blocked
+                          ? "Only flat owners can vote in this owners' association poll"
+                          : 'Tap an option to vote',
+              key: ValueKey('$voted${poll.isClosed}$blocked'),
+              style: context.text.bodySmall?.copyWith(
+                  color: voted ? context.palette.success : (blocked ? context.palette.warning : context.palette.textMuted)),
             ),
           ),
           const SizedBox(height: AppSpacing.md),

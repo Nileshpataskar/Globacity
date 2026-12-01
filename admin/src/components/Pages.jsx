@@ -33,7 +33,8 @@ export function BulkBill() {
 }
 
 export function CommunitySettings() {
-  const { community, notify, reloadCommunities } = useSession();
+  const { community, notify, reloadCommunities, canWrite } = useSession();
+  const readOnly = !canWrite();
   return (
     <>
       <div className="page-head"><span className="page-icon"><Settings size={22} /></span><div className="grow">
@@ -45,6 +46,8 @@ export function CommunitySettings() {
           key={community.id}
           fields={COMMUNITY_SETTINGS_FIELDS}
           initial={community}
+          readOnly={readOnly}
+          intro={readOnly ? 'You can view these settings. Only community admins and managers can change them.' : null}
           submitLabel="Save settings"
           onSubmit={async (values) => {
             const settings = { ...(community.settings || {}), ...(values.settings || {}) };

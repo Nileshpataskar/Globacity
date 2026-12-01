@@ -1,0 +1,22 @@
+# Daily data-retention job (free): anonymises old visitor details, deletes expired codes, old notifications and
+# ended sessions on the hosted API. Needs repository secrets API_URL (e.g. https://globacity-api.onrender.com)
+# and RETENTION_JOB_TOKEN (same value as the Render environment variable).
+name: Data retention
+
+on:
+  schedule:
+    - cron: '30 22 * * *'   # 02:30 Dubai time
+  workflow_dispatch:
+
+jobs:
+  purge:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run retention job
+        env:
+          API_URL: ${{ secrets.API_URL }}
+          TOKEN: ${{ secrets.RETENTION_JOB_TOKEN }}
+        run: |
+          # The free Render service may be asleep: allow time for it to wake up.
+          curl --fail --silent --show-error --max-time 180 --retry 3 --retry-delay 30 \
+            -X POST -H "X-Job-Token: $TOKEN" "$API_URL/api/v1/internal/retention/"

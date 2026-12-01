@@ -46,12 +46,23 @@ class SessionNotifier extends Notifier<UserProfile?> {
     return res['debug_code'] as String?;
   }
 
-  /// Returns true when a new account was created. [fullName] names a new account.
-  Future<bool> verifyOtp(String phone, String code, {String? fullName, String? purpose}) async {
-    final res = await _api.post('/auth/otp/verify/',
-        data: {'phone': phone, 'code': code, 'full_name': ?fullName, 'purpose': ?purpose}, auth: false) as Json;
+  /// Signs in with an SMS code. [fullName] names a new account; [acceptTerms] records consent to the
+  /// terms of use and privacy policy (required at sign-up).
+  /// Returns a two-factor ticket when the account needs an authenticator code (see [verifyTwoFactor]),
+  /// otherwise null (signed in).
+  Future<String?> verifyOtp(String phone, String code, {String? fullName, String? purpose, bool acceptTerms = false}) async {
+    final res = await _api.post('/auth/otp/verify/', data: {
+      'phone': phone, 'code': code, 'full_name': ?fullName, 'purpose': ?purpose,
+      if (acceptTerms) 'accept_terms': true,
+    }, auth: false) as Json;
+    return _signIn(res);
+  }
+
+  /// Second sign-in step for accounts with two-factor authentication.
+  /// Fails with field `code` (wrong code) or `ticket` (expired, start again).
+  Future<void> verifyTwoFactor(String ticket, String code) async {
+    final res = await _api.post('/auth/2fa/verify/', data: {'ticket': ticket, 'code': code}, auth: false) as Json;
     await _signIn(res);
-    return res['is_new_user'] == true;
   }
 
   /// Applies sign-up details after the phone is verified.
@@ -64,15 +75,19 @@ class SessionNotifier extends Notifier<UserProfile?> {
     if (s.password.isNotEmpty) await _api.post('/me/password/', data: {'new_password': s.password});
   }
 
-  Future<void> loginWithPassword(String identifier, String password) async {
+  /// Returns a two-factor ticket when the account needs an authenticator code, otherwise null (signed in).
+  Future<String?> loginWithPassword(String identifier, String password) async {
     final res = await _api.post('/auth/login/', data: {'identifier': identifier, 'password': password},
         auth: false) as Json;
-    await _signIn(res);
+    return _signIn(res);
   }
 
-  Future<void> _signIn(Json res) async {
+  /// Saves the tokens, or returns the ticket when a second step (authenticator code) is needed.
+  Future<String?> _signIn(Json res) async {
+    if (res['two_factor_required'] == true) return res['ticket'] as String;
     await _tokens.saveTokens(res['access'] as String, res['refresh'] as String?);
     state = UserProfile.fromJson(res['user'] as Json);
+    return null;
   }
 
   Future<void> updateProfile({required String name, required String email}) async {
@@ -91,6 +106,12 @@ class SessionNotifier extends Notifier<UserProfile?> {
     state = null;
   }
 
+  /// Forgets the session on this device without calling the server (e.g. after the account was deleted).
+  Future<void> signOutLocally() async {
+    await _tokens.clear();
+    state = null;
+  }
+
   /// Called when the refresh token is no longer valid.
   void expired() => state = null;
 }
@@ -99,11 +120,14 @@ final sessionProvider = NotifierProvider<SessionNotifier, UserProfile?>(SessionN
 
 /// Details entered on the sign-up screen, applied once the OTP is verified.
 class PendingSignup {
-  const PendingSignup({required this.name, required this.email, required this.password});
+  const PendingSignup({required this.name, required this.email, required this.password, this.acceptedTerms = false});
 
   final String name;
   final String email;
   final String password;
+
+  /// Ticked "I agree to the Terms of use and Privacy policy".
+  final bool acceptedTerms;
 }
 
 class PendingSignupNotifier extends Notifier<PendingSignup?> {
@@ -276,6 +300,12 @@ final searchProvider = FutureProvider.family<List<SearchResult>, String>((ref, q
 // ---------------------------------------------------------------------------
 // Settings
 // ---------------------------------------------------------------------------
+
+/// Devices signed in to this account.
+final deviceSessionsProvider = FutureProvider<List<DeviceSession>>((ref) async {
+  if (ref.watch(sessionProvider) == null) return [];
+  return ref.read(apiProvider).list('/me/sessions/', DeviceSession.fromJson);
+});
 
 /// Server-side preferences: {'notification_prefs': {...}, 'privacy_prefs': {...}}.
 class UserSettingsNotifier extends AsyncNotifier<Map<String, Map<String, bool>>> {

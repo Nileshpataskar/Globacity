@@ -24,3 +24,7 @@ services:
         value: "true"        # no SMS provider yet: the app shows the login code. Turn off when SMS is added.
       - key: SERVE_MEDIA
         value: "true"
+      - key: REQUIRE_ADMIN_2FA
+        value: "false"       # set "true" for production: admins must use an authenticator app
+      - key: RETENTION_JOB_TOKEN
+        generateValue: true  # copy it into the GitHub secret RETENTION_JOB_TOKEN for the daily job

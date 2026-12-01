@@ -12,6 +12,7 @@ import '../../core/widgets/widgets.dart';
 import '../../data/api/api_client.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
+import '../profile/settings_screens.dart' show openLegalPage;
 import 'auth_flow.dart';
 
 enum _Mode { phone, email }
@@ -66,11 +67,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         if (mounted) setState(() => _busy = false);
       }
     } else {
+      String? ticket;
       final ok = await runAction(context, () async {
-        await session.loginWithPassword(_email.text.trim(), _password.text);
+        ticket = await session.loginWithPassword(_email.text.trim(), _password.text);
         return true;
       });
-      if (ok == true && mounted) await goAfterSignIn(context, ref);
+      if (ok == true && mounted) {
+        if (ticket != null) {
+          context.push(Routes.twoFactor, extra: ticket);
+        } else {
+          await goAfterSignIn(context, ref);
+        }
+      }
       if (mounted) setState(() => _busy = false);
     }
   }
@@ -179,9 +187,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   alignment: WrapAlignment.center,
                   children: [
                     Text('By continuing you agree to our ', style: context.text.bodySmall),
-                    _Link('Terms', () => context.push(Routes.terms)),
+                    _Link('Terms of use', () => openLegalPage(context, terms: true)),
                     Text(' and ', style: context.text.bodySmall),
-                    _Link('Privacy Policy', () => context.push(Routes.privacyPolicy)),
+                    _Link('Privacy policy', () => openLegalPage(context, terms: false)),
                   ],
                 ),
               ],

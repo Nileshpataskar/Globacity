@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     'apps.helpdesk',
     'apps.notifications',
     'apps.messaging',
+    'apps.audit',
 ]
 
 MIDDLEWARE = [
@@ -51,6 +52,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'apps.audit.middleware.AuditMiddleware',
 ]
 
 ROOT_URLCONF = 'config.urls'
@@ -118,7 +120,7 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
+        'apps.accounts.security.SessionJWTAuthentication',
         'rest_framework.authentication.SessionAuthentication',
     ],
     'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.IsAuthenticated'],
@@ -129,7 +131,7 @@ REST_FRAMEWORK = {
     ],
     'DEFAULT_PAGINATION_CLASS': 'apps.core.pagination.StandardPagination',
     'DEFAULT_SCHEMA_CLASS': 'apps.core.schema.AppAutoSchema',
-    'DEFAULT_THROTTLE_RATES': {'otp': '5/min'},
+    'DEFAULT_THROTTLE_RATES': {'otp': '5/min', 'login': '10/min', 'verify': '10/min'},
 }
 
 SIMPLE_JWT = {
@@ -137,6 +139,7 @@ SIMPLE_JWT = {
     'REFRESH_TOKEN_LIFETIME': timedelta(days=30),
     'ROTATE_REFRESH_TOKENS': True,
     'BLACKLIST_AFTER_ROTATION': True,
+    'TOKEN_REFRESH_SERIALIZER': 'apps.accounts.security.SessionTokenRefreshSerializer',
 }
 
 SPECTACULAR_SETTINGS = {
@@ -172,7 +175,7 @@ SPECTACULAR_SETTINGS = {
 
 CORS_ALLOW_ALL_ORIGINS = env('CORS_ALLOW_ALL')
 CORS_ALLOW_HEADERS = (
-    'accept', 'authorization', 'content-type', 'origin', 'user-agent', 'x-csrftoken', 'x-requested-with', 'x-unit-id',
+    'accept', 'authorization', 'content-type', 'origin', 'user-agent', 'x-csrftoken', 'x-requested-with', 'x-unit-id', 'x-device-name',
 )
 
 # ---------------------------------------------------------------------------
@@ -199,6 +202,31 @@ OTP_MAX_ATTEMPTS = 5
 SMS_BACKEND = env('SMS_BACKEND', default='apps.accounts.sms.ConsoleSMSBackend')
 EMAIL_BACKEND = env('EMAIL_BACKEND', default='django.core.mail.backends.console.EmailBackend')
 DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='no-reply@globacity.local')
+
+# ---------------------------------------------------------------------------
+# Compliance and security
+# ---------------------------------------------------------------------------
+
+# Admins (platform, community admin/manager, finance, auditor, board) must turn on 2FA before using management
+# features. Off by default so demos keep working; turn on in production.
+REQUIRE_ADMIN_2FA = env.bool('REQUIRE_ADMIN_2FA', default=False)
+# Key for encrypted fields (Fernet, 32 url-safe base64 bytes). Derived from SECRET_KEY when empty.
+FIELD_ENCRYPTION_KEY = env('FIELD_ENCRYPTION_KEY', default='')
+# Secret for the daily data-retention job (POST /api/v1/internal/retention/ with header X-Job-Token).
+RETENTION_JOB_TOKEN = env('RETENTION_JOB_TOKEN', default='')
+# Versions of the legal texts residents accept at sign-up. Bump to ask everyone to accept again.
+TERMS_VERSION = env('TERMS_VERSION', default='2026-12')
+PRIVACY_VERSION = env('PRIVACY_VERSION', default='2026-12')
+# How long data is kept (days). Audit logs are never deleted by the app.
+NOTIFICATION_RETENTION_DAYS = env.int('NOTIFICATION_RETENTION_DAYS', default=180)
+SESSION_RETENTION_DAYS = env.int('SESSION_RETENTION_DAYS', default=90)
+
+if not DEBUG:
+    SECURE_HSTS_SECONDS = env.int('SECURE_HSTS_SECONDS', default=60 * 60 * 24 * 30)
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = 'same-origin'
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 
 LOGGING = {
     'version': 1,

@@ -8,4 +8,5 @@ urlpatterns = [
     path('me/roles/', views.MyRolesView.as_view(), name='my-roles'),
     path('search/', views.SearchView.as_view(), name='search'),
     path('manage/summary/', views.ManageSummaryView.as_view(), name='manage-summary'),
+    path('internal/retention/', views.RetentionJobView.as_view(), name='retention-job'),
 ]

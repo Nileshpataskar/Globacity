@@ -18,13 +18,23 @@ class InvoiceSerializer(serializers.ModelSerializer):
     is_overdue = serializers.BooleanField(read_only=True)
     unit_label = serializers.CharField(source='unit.label', read_only=True)
     currency_symbol = serializers.CharField(source='currency.symbol', read_only=True)
+    is_tax_invoice = serializers.SerializerMethodField()
+    issuer = serializers.SerializerMethodField()
 
     class Meta:
         model = Invoice
         fields = ['id', 'number', 'title', 'period_label', 'unit', 'unit_label', 'currency', 'currency_symbol',
                   'amount', 'tax_name', 'tax_rate', 'tax_amount', 'total', 'paid_amount', 'balance', 'due_date',
-                  'status', 'is_overdue', 'created_at']
+                  'status', 'is_overdue', 'is_tax_invoice', 'issuer', 'created_at']
         read_only_fields = fields
+
+    def get_is_tax_invoice(self, obj) -> bool:
+        """VAT charged and the billing entity has a TRN: show as a 'Tax invoice' (UAE FTA)."""
+        return bool(obj.tax_amount and obj.community.tax_registration_number)
+
+    def get_issuer(self, obj) -> dict:
+        c = obj.community
+        return {'name': c.legal_name or c.name, 'trn': c.tax_registration_number, 'address': c.address}
 
 
 class InvoiceCreateSerializer(serializers.ModelSerializer):

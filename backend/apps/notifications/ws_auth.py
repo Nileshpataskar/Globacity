@@ -6,16 +6,9 @@ from django.contrib.auth.models import AnonymousUser
 
 @database_sync_to_async
 def _user_from_token(token):
-    from rest_framework_simplejwt.exceptions import TokenError
-    from rest_framework_simplejwt.tokens import AccessToken
+    from apps.accounts.security import user_from_access_token
 
-    from apps.accounts.models import User
-
-    try:
-        user_id = AccessToken(token)['user_id']
-        return User.objects.get(pk=user_id, is_active=True)
-    except (TokenError, KeyError, User.DoesNotExist):
-        return AnonymousUser()
+    return user_from_access_token(token) or AnonymousUser()
 
 
 class JWTQueryAuthMiddleware:

@@ -12,6 +12,7 @@ import '../../data/manage.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../home/property_switcher.dart';
+import 'settings_screens.dart' show openLegalPage;
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -134,7 +135,8 @@ class ProfileScreen extends ConsumerWidget {
             title: 'Preferences',
             children: [
               MenuTile(icon: Icons.notifications_none_rounded, title: 'Notification settings', onTap: () => context.push(Routes.notificationSettings)),
-              MenuTile(icon: Icons.lock_outline_rounded, title: 'Privacy settings', onTap: () => context.push(Routes.privacySettings)),
+              MenuTile(icon: Icons.lock_outline_rounded, title: 'Privacy & security',
+                  subtitle: 'Directory, devices, your data', onTap: () => context.push(Routes.privacySettings)),
               MenuTile(
                 icon: Icons.translate_rounded,
                 title: 'Language',
@@ -161,8 +163,8 @@ class ProfileScreen extends ConsumerWidget {
             children: [
               MenuTile(icon: Icons.support_agent_rounded, title: 'Help desk', onTap: () => context.push(Routes.helpdesk)),
               MenuTile(icon: Icons.contact_emergency_outlined, title: 'Emergency contacts', onTap: () => context.push(Routes.emergencyContacts)),
-              MenuTile(icon: Icons.description_outlined, title: 'Terms & conditions', onTap: () => context.push(Routes.terms)),
-              MenuTile(icon: Icons.privacy_tip_outlined, title: 'Privacy policy', onTap: () => context.push(Routes.privacyPolicy)),
+              MenuTile(icon: Icons.description_outlined, title: 'Terms of use', onTap: () => openLegalPage(context, terms: true)),
+              MenuTile(icon: Icons.privacy_tip_outlined, title: 'Privacy policy', onTap: () => openLegalPage(context, terms: false)),
             ],
           ),
           const SizedBox(height: AppSpacing.xl),

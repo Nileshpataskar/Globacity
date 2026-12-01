@@ -9,6 +9,21 @@ from rest_framework.permissions import BasePermission
 
 MANAGER_ROLES = ('admin', 'manager')
 GUARD_ROLES = ('guard', 'admin', 'manager')
+#: Can look at everything a manager sees, but never change it (auditor, board / committee member).
+READ_ONLY_ROLES = ('auditor', 'committee')
+#: Billing only: charge types, invoices, payments, defaulters.
+FINANCE_ROLES = ('finance',)
+SAFE_METHODS = ('GET', 'HEAD', 'OPTIONS')
+
+
+def roles_for_request(roles, request, extra_roles=()):
+    """Roles allowed for this request: ``roles`` + view-specific ``extra_roles`` + read-only roles on reads."""
+    roles = tuple(roles)
+    if roles == MANAGER_ROLES:
+        roles += tuple(extra_roles)
+        if request is not None and request.method in SAFE_METHODS:
+            roles += READ_ONLY_ROLES + tuple(r for r in FINANCE_ROLES if r not in roles)
+    return roles
 
 
 def is_platform_admin(user):
@@ -64,22 +79,37 @@ class IsPlatformAdmin(BasePermission):
     message = 'Platform administrator access required.'
 
     def has_permission(self, request, view):
-        return is_platform_admin(request.user)
+        if not is_platform_admin(request.user):
+            return False
+        from apps.accounts.security import enforce_admin_2fa
+
+        enforce_admin_2fa(request)
+        return True
 
 
 class _HasAnyCommunityRole(BasePermission):
     roles = ()
+    #: Management permissions require 2FA when the user has it (and for all admins with REQUIRE_ADMIN_2FA).
+    enforce_2fa = False
 
     def has_permission(self, request, view):
         if not (request.user and request.user.is_authenticated):
             return False
-        ids = community_ids_for(request.user, self.roles)
-        return ids is None or len(ids) > 0
+        roles = roles_for_request(self.roles, request, getattr(view, 'extra_roles', ()))
+        ids = community_ids_for(request.user, roles)
+        if not (ids is None or len(ids) > 0):
+            return False
+        if self.enforce_2fa:
+            from apps.accounts.security import enforce_admin_2fa
+
+            enforce_admin_2fa(request)
+        return True
 
 
 class IsCommunityManager(_HasAnyCommunityRole):
     message = 'Community admin or manager access required.'
     roles = MANAGER_ROLES
+    enforce_2fa = True
 
 
 class IsGuard(_HasAnyCommunityRole):

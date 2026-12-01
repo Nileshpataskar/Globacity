@@ -1,19 +1,30 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart' show XFile;
 
+import '../../core/config/app_config.dart';
 import '../../core/config/env.dart';
 import 'json.dart';
 import 'token_store.dart';
 
 /// Error with a user-presentable message extracted from the API response.
 class ApiException implements Exception {
-  ApiException(this.message, {this.statusCode, this.code});
+  ApiException(this.message, {this.statusCode, this.code, this.fields = const {}});
 
   final String message;
   final int? statusCode;
 
   /// Machine-readable reason from the API, e.g. `not_registered`.
   final String? code;
+
+  /// Field errors of a 400 response (field name -> first message), e.g. `{'code': 'Incorrect code.'}`.
+  final Map<String, String> fields;
+
+  /// Management features need a sign-in with the authenticator code.
+  bool get needsTwoFactorSignIn => code == 'two_factor_required';
+
+  /// This admin must turn on two-factor authentication before using management features.
+  bool get needsTwoFactorSetup => code == 'two_factor_setup_required';
 
   @override
   String toString() => message;
@@ -37,7 +48,23 @@ class ApiClient {
 
   Future<void>? _refreshing;
 
+  /// Names this device in the person's "Signed-in devices" list, e.g. "GlobaCity · Android".
+  static String get deviceName {
+    final platform = kIsWeb
+        ? 'Web'
+        : switch (defaultTargetPlatform) {
+            TargetPlatform.android => 'Android',
+            TargetPlatform.iOS => 'iPhone',
+            TargetPlatform.macOS => 'macOS',
+            TargetPlatform.windows => 'Windows',
+            TargetPlatform.linux => 'Linux',
+            TargetPlatform.fuchsia => 'Fuchsia',
+          };
+    return '${AppConfig.appName} · $platform';
+  }
+
   void _onRequest(RequestOptions o, RequestInterceptorHandler h) {
+    o.headers['X-Device-Name'] = deviceName;
     if (tokens.access != null && o.extra['auth'] != false) o.headers['Authorization'] = 'Bearer ${tokens.access}';
     final unit = o.extra['unit'] as String?;
     if (unit != null) o.headers['X-Unit-ID'] = unit;
@@ -70,7 +97,7 @@ class ApiClient {
   }
 
   Future<void> _refresh() async {
-    final res = await Dio(BaseOptions(baseUrl: Env.apiUrl))
+    final res = await Dio(BaseOptions(baseUrl: Env.apiUrl, headers: {'X-Device-Name': deviceName}))
         .post<Json>('/auth/token/refresh/', data: {'refresh': tokens.refresh});
     await tokens.saveTokens(res.data!['access'] as String, res.data!['refresh'] as String?);
   }
@@ -80,8 +107,9 @@ class ApiClient {
       return (await call()).data as T;
     } on DioException catch (e) {
       final data = e.response?.data;
-      throw ApiException(_message(e), statusCode: e.response?.statusCode,
-          code: data is Map && data['code'] is String ? data['code'] as String : null);
+      final code = data is Map && data['code'] is String ? data['code'] as String : null;
+      throw ApiException(_friendly(code) ?? _message(e), statusCode: e.response?.statusCode, code: code,
+          fields: _fields(data));
     }
   }
 
@@ -117,6 +145,26 @@ class ApiClient {
     final data = await get(path, query: {'page_size': 100, ...?query}, unit: unit);
     final items = data is Map && data['results'] is List ? data['results'] as List : data as List;
     return items.map((e) => fromJson(e as Json)).toList();
+  }
+
+  /// App wording for reasons the server's own message can't explain well in the app.
+  static String? _friendly(String? code) => switch (code) {
+        'two_factor_required' =>
+          'For security, management features need your authenticator code. Log out, then sign in again and enter the 6-digit code from your authenticator app.',
+        'two_factor_setup_required' =>
+          'Your admin account needs two-factor authentication before you can use management features. Turn it on in the admin dashboard on the web, under Security, then sign in again.',
+        _ => null,
+      };
+
+  /// First message of each field in a validation error body.
+  static Map<String, String> _fields(dynamic data) {
+    if (data is! Map) return const {};
+    final out = <String, String>{};
+    data.forEach((k, v) {
+      final msg = v is String ? v : (v is List && v.isNotEmpty && v.first is String ? v.first as String : null);
+      if (msg != null) out['$k'] = msg;
+    });
+    return out;
   }
 
   static Map<String, dynamic>? _clean(Map<String, dynamic>? q) =>

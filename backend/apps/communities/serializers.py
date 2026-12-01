@@ -24,8 +24,8 @@ class CommunitySerializer(serializers.ModelSerializer):
         model = Community
         fields = [
             'id', 'city', 'city_name', 'country', 'currency', 'name', 'slug', 'address', 'latitude', 'longitude',
-            'contact_phone', 'contact_email', 'timezone', 'logo', 'primary_color', 'secondary_color', 'settings',
-            'is_active', 'created_at',
+            'contact_phone', 'contact_email', 'timezone', 'legal_name', 'tax_registration_number', 'logo',
+            'primary_color', 'secondary_color', 'settings', 'is_active', 'created_at',
         ]
 
     def create(self, validated_data):

@@ -1,11 +1,30 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { api, setOnSessionExpired, tokens } from './api.js';
+import { api, setOnSessionExpired, setOnTwoFactor, tokens } from './api.js';
 import { F } from './resources.js';
 
 const SessionContext = createContext(null);
 export const useSession = () => useContext(SessionContext);
 
 const MANAGER_ROLES = ['admin', 'manager'];
+/** Can read every management page but never change anything. */
+export const READ_ONLY_ROLES = ['auditor', 'committee'];
+/** Billing only: may change charge types and bills, and read everything else. */
+export const FINANCE_ROLES = ['finance'];
+/** Roles that may sign in to this dashboard (guards and facility staff use the mobile app). */
+const DASHBOARD_ROLES = [...MANAGER_ROLES, ...FINANCE_ROLES, ...READ_ONLY_ROLES];
+/** Who may read the audit log. */
+const AUDIT_ROLES = ['admin', 'auditor'];
+
+export const ROLE_LABELS = {
+  admin: 'Community admin', manager: 'Facility / community manager', guard: 'Security guard',
+  committee: 'Board / committee member', finance: 'Finance admin', auditor: 'Auditor',
+  facility: 'Technician / facility staff', other: 'Other',
+};
+
+/** Highest role first: shown in the top bar. */
+const SHORT_ROLE_LABELS = { admin: 'Community admin', manager: 'Manager', finance: 'Finance admin', auditor: 'Auditor', committee: 'Committee member' };
+
+const EMPTY = { loading: false, user: null, roles: null, communities: [], error: null, twoFactor: null };
 
 /** Who is signed in, what they manage, and which community is selected. */
 export function SessionProvider({ children }) {
@@ -26,26 +45,39 @@ export function SessionProvider({ children }) {
     return () => clearTimeout(t);
   }, [toast]);
 
-  const load = useCallback(async () => {
+  /** `quiet` refreshes without the full-page loader (e.g. after turning on 2FA). */
+  const load = useCallback(async ({ quiet = false } = {}) => {
     if (!tokens.access) {
-      setState({ loading: false, user: null, roles: null, communities: [], error: null });
+      setState(EMPTY);
       return;
     }
-    setState((s) => ({ ...s, loading: true, error: null }));
+    if (!quiet) setState((s) => ({ ...s, loading: true, error: null }));
     try {
       const [user, roles] = await Promise.all([api.get('/me/'), api.get('/me/roles/')]);
-      const isManager = roles.is_platform_admin || roles.roles.some((r) => MANAGER_ROLES.includes(r.role));
-      if (!isManager) {
+      const canUse = roles.is_platform_admin || roles.roles.some((r) => DASHBOARD_ROLES.includes(r.role));
+      if (!canUse) {
         tokens.clear();
-        setState({ loading: false, user: null, roles: null, communities: [],
-          error: 'This account is not a community admin or manager. Residents and guards use the mobile app.' });
+        setState({ ...EMPTY,
+          error: 'This account has no dashboard role. Residents, guards and facility staff use the mobile app.' });
         return;
       }
-      const communities = await api.listAll('/manage/communities/');
-      setState({ loading: false, user, roles, communities, error: null });
+      // Policy: this admin must turn on 2FA first; management APIs refuse until then, so only Security works.
+      let twoFactor = user.two_factor_setup_required
+        ? { code: 'two_factor_setup_required', detail: 'Turn on two-factor authentication to use the dashboard.' }
+        : null;
+      let communities = [];
+      if (!twoFactor) {
+        try {
+          communities = await api.listAll('/manage/communities/');
+        } catch (e) {
+          if (e.code !== 'two_factor_setup_required') throw e;
+          twoFactor = { code: e.code, detail: e.message };
+        }
+      }
+      setState({ loading: false, user, roles, communities, error: null, twoFactor });
     } catch (e) {
       if (!tokens.access) {
-        setState({ loading: false, user: null, roles: null, communities: [], error: null });
+        setState((s) => ({ ...EMPTY, error: s.error }));
       } else {
         setState((s) => ({ ...s, loading: false, error: e.message }));
       }
@@ -53,7 +85,16 @@ export function SessionProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    setOnSessionExpired(() => setState({ loading: false, user: null, roles: null, communities: [], error: 'Session expired. Please log in again.' }));
+    setOnSessionExpired(() => setState({ ...EMPTY, error: 'Your session ended (expired or signed out from another device). Please sign in again.' }));
+    setOnTwoFactor((code, detail) => {
+      if (code === 'two_factor_required') {
+        // This token was issued without the authenticator code: sign in again to get a 2FA session.
+        tokens.clear();
+        setState({ ...EMPTY, error: detail || 'Sign in again with your authenticator code.' });
+      } else {
+        setState((s) => ({ ...s, twoFactor: { code, detail } }));
+      }
+    });
     load();
   }, [load]);
 
@@ -75,8 +116,29 @@ export function SessionProvider({ children }) {
     return managerRoles.flatMap((x) => x.towers.map((t) => t.name));
   }, [state.roles]);
 
+  /** My roles in the selected community (platform admins have every permission). */
+  const access = useMemo(() => {
+    const r = state.roles;
+    const isPlatform = !!r?.is_platform_admin;
+    const mine = (r?.roles || []).filter((x) => x.community_id === community?.id).map((x) => x.role);
+    const manager = isPlatform || mine.some((x) => MANAGER_ROLES.includes(x));
+    const finance = !manager && mine.some((x) => FINANCE_ROLES.includes(x));
+    return {
+      roles: mine,
+      manager,
+      finance,
+      readOnly: !manager && !finance,
+      canAudit: isPlatform || (r?.roles || []).some((x) => AUDIT_ROLES.includes(x.role)),
+    };
+  }, [state.roles, community]);
+
+  const topRole = Object.keys(SHORT_ROLE_LABELS).find((k) => access.roles.includes(k));
+
   const value = {
     ...state,
+    access,
+    /** Can change data on this page? `billing` = a charge type / bill page (finance may write there). */
+    canWrite: (billing = false) => access.manager || (billing && access.finance),
     community,
     isPlatformAdmin: !!state.roles?.is_platform_admin,
     myTowers,
@@ -85,7 +147,9 @@ export function SessionProvider({ children }) {
       ? 'Platform admin'
       : myTowers.length
         ? `Tower admin · ${myTowers.join(', ')}`
-        : state.roles?.roles.some((r) => r.role === 'admin') ? 'Community admin' : 'Manager',
+        : topRole
+          ? `${SHORT_ROLE_LABELS[topRole]}${access.readOnly ? ' · read-only' : ''}`
+          : 'No role here',
     selectCommunity: (id) => {
       setCommunityId(id);
       try { localStorage.setItem('ga_community', id); } catch { /* ignore */ }
@@ -101,7 +165,7 @@ export function SessionProvider({ children }) {
     logout: async () => {
       try { if (tokens.refresh) await api.post('/auth/logout/', { refresh: tokens.refresh }); } catch { /* ignore */ }
       tokens.clear();
-      setState({ loading: false, user: null, roles: null, communities: [], error: null });
+      setState(EMPTY);
     },
   };
 

@@ -117,6 +117,7 @@ class ManageDashboardScreen extends ConsumerWidget {
       body: AsyncView<List<Json>>(
         value: communities,
         onRetry: () => ref.invalidate(managedCommunitiesProvider),
+        error: (e) => ManageErrorView(error: e, onRetry: () => ref.invalidate(managedCommunitiesProvider)),
         data: (list) {
           if (list.isEmpty) {
             return EmptyState(
@@ -135,6 +136,7 @@ class ManageDashboardScreen extends ConsumerWidget {
             child: AsyncView<Json?>(
               value: summary,
               onRetry: () => ref.invalidate(manageSummaryProvider),
+              error: (e) => ListView(children: [ManageErrorView(error: e, onRetry: () => ref.invalidate(manageSummaryProvider))]),
               data: (s) => s == null
                   ? const SizedBox.shrink()
                   : ManageWidth(child: _Dashboard(summary: s, towerAdmin: ref.watch(isTowerAdminProvider))),

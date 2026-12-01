@@ -24,6 +24,8 @@ export default function ResourcePage() {
 function ResourceList({ spec }) {
   const session = useSession();
   const { community, isTowerAdmin, notify, bumpSummary, reloadCommunities, selectCommunity } = session;
+  // Auditors / board members only read; finance admins write only on billing pages.
+  const writable = session.canWrite(!!spec.billing);
   const [params, setParams] = useSearchParams();
   const filterIdx = Number(params.get('f') || 0);
   const tower = params.get('t') || '';
@@ -80,9 +82,10 @@ function ResourceList({ spec }) {
     load();
   };
 
-  const canCreate = spec.canCreate !== false && spec.fields && !(isTowerAdmin && spec.communityOnlyCreate);
-  const canEdit = spec.canEdit !== false && spec.fields;
-  const canDelete = spec.canDelete !== false;
+  const canCreate = writable && spec.canCreate !== false && spec.fields && !(isTowerAdmin && spec.communityOnlyCreate);
+  const canEdit = writable && spec.canEdit !== false && spec.fields;
+  const canDelete = writable && spec.canDelete !== false;
+  const quickAdd = writable && spec.quickAdd;
   const canBulk = canDelete && spec.bulkDelete !== false;
   const selectedTower = towers.find((t) => t.id === tower);
 
@@ -118,11 +121,11 @@ function ResourceList({ spec }) {
       <div className="page-head">
         <span className="page-icon"><Icon size={22} /></span>
         <div className="grow">
-          <h1>{spec.title}</h1>
+          <h1>{spec.title}{!writable && <span className="badge plain" style={{ marginLeft: 10, verticalAlign: 'middle' }}>Read-only</span>}</h1>
           {spec.empty && <p className="muted" style={{ margin: '2px 0 0' }}>{spec.empty}</p>}
         </div>
         <button className="btn" onClick={load} title="Refresh"><RefreshCw size={15} /> Refresh</button>
-        {spec.quickAdd && (
+        {quickAdd && (
           <>
             <button className="btn" onClick={() => openPlan(selectedTower, 'view')}><Building2 size={15} /> Building plan</button>
             <button className="btn primary" onClick={() => openPlan(selectedTower, 'plan')}><Zap size={15} /> Quick add flats</button>
@@ -175,12 +178,12 @@ function ResourceList({ spec }) {
           <div className="empty">
             <div className="empty-ic"><Icon size={28} /></div>
             <h3>Nothing here yet</h3>
-            {spec.quickAdd && (
+            {quickAdd && (
               <button className="btn primary" style={{ marginTop: 10 }} onClick={() => openPlan(selectedTower, 'plan')}>
                 <Zap size={15} /> Quick add flats
               </button>
             )}
-            {!spec.quickAdd && canCreate && (
+            {!quickAdd && canCreate && (
               <button className="btn primary" style={{ marginTop: 10 }} onClick={() => setDrawer({ mode: 'create' })}>
                 <Plus size={15} /> {spec.createLabel || 'Add'}
               </button>
@@ -248,7 +251,7 @@ function ResourceList({ spec }) {
               onCancel={() => { load(); setDrawer(drawer.item && spec.key === 'towers' ? { mode: 'detail', item: drawer.item } : null); }} />
           )}
           {drawer.mode === 'detail' && (
-            <Detail spec={spec} item={drawer.item} canEdit={canEdit} canDelete={canDelete}
+            <Detail spec={spec} item={drawer.item} canEdit={canEdit} canDelete={canDelete} canAct={writable}
               onEdit={() => setDrawer({ mode: 'edit', item: drawer.item })}
               onAction={(action) => (action.custom
                 ? openPlan(drawer.item, action.custom === 'plan' ? 'view' : 'plan')
@@ -320,12 +323,12 @@ async function runAction(spec, item, action, values, community) {
   return action.method === 'patch' ? api.patch(url, body) : api.post(url, body);
 }
 
-function Detail({ spec, item, canEdit, canDelete, onEdit, onAction, onDone }) {
+function Detail({ spec, item, canEdit, canDelete, canAct, onEdit, onAction, onDone }) {
   const { notify, community } = useSession();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const details = spec.details ? spec.details(item) : spec.columns.filter((c) => c.label && c.value).map((c) => [c.label, c.value(item)]);
-  const actions = (spec.actions || []).filter((a) => !a.visible || a.visible(item));
+  const actions = canAct ? (spec.actions || []).filter((a) => !a.visible || a.visible(item)) : [];
 
   const run = async (fn, success) => {
     setBusy(true);

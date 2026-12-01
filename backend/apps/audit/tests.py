@@ -201,3 +201,51 @@ class RetentionAndVatTests(Base):
         self.assertTrue(taxed, 'demo data should contain a VAT invoice')
         self.assertTrue(taxed[0]['is_tax_invoice'])
         self.assertEqual(taxed[0]['issuer']['trn'], '100123456700003')
+
+
+class AdminAccessTests(Base):
+    """Platform admins create admins for several communities / towers; each admin sees only what was granted."""
+
+    def create_admin(self, grants, **extra):
+        self.client.credentials()
+        self.login_password(PLATFORM, 'Admin@12345')
+        return self.post('/platform/admins/', {'full_name': 'Asha Admin', 'phone': '+971500000066',
+                                               'password': 'Asha@12345', 'access': grants, **extra}, expect=201)
+
+    def test_multi_community_admin_sees_only_granted_communities(self):
+        tower = self.palm.towers.first()
+        admin = self.create_admin([
+            {'community': str(self.palm.pk), 'role': 'manager', 'towers': [str(tower.pk)]},
+            {'community': str(self.sea.pk), 'role': 'admin'},
+        ])
+        self.assertEqual({g['community_name'] for g in admin['access']}, {self.palm.name, self.sea.name})
+        self.assertTrue(admin['has_password'])
+        self.client.credentials()
+        self.login_password('+971500000066', 'Asha@12345')
+        names = [c['name'] for c in self.get('/manage/communities/')['results']]
+        self.assertEqual(sorted(names), sorted([self.palm.name, self.sea.name]))  # each exactly once
+        # Tower-limited in Palm Vista: only flats of that tower.
+        units = self.get('/manage/units/', community=str(self.palm.pk), page_size=500)['results']
+        self.assertTrue(units)
+        self.assertEqual({str(u['tower']) for u in units}, {str(tower.pk)})
+
+    def test_editing_replaces_access_and_delete_removes_it(self):
+        admin = self.create_admin([{'community': str(self.palm.pk), 'role': 'admin'}])
+        updated = self.patch(f'/platform/admins/{admin["id"]}/',
+                             {'access': [{'community': str(self.sea.pk), 'role': 'finance'}]})
+        self.assertEqual([(g['community_name'], g['role']) for g in updated['access']], [(self.sea.name, 'finance')])
+        self.assertFalse(StaffMember.objects.filter(user_id=admin['id'], community=self.palm).exists())
+        r = self.client.delete(f'{API}/platform/admins/{admin["id"]}/')
+        self.assertEqual(r.status_code, 204)
+        self.assertFalse(StaffMember.objects.filter(user_id=admin['id']).exists())
+
+    def test_validation_and_permissions(self):
+        self.login_password(PLATFORM, 'Admin@12345')
+        other = self.sea.towers.first()
+        r = self.post('/platform/admins/', {'full_name': 'X', 'phone': '+971500000055', 'access': [
+            {'community': str(self.palm.pk), 'role': 'admin', 'towers': [str(other.pk)]}]}, expect=400)
+        self.assertIn('access', r)
+        self.post('/platform/admins/', {'full_name': 'X', 'phone': '+971500000055', 'access': []}, expect=400)
+        self.client.credentials()
+        self.login_password(MANAGER, 'Manager@12345')  # community admin, not platform admin
+        self.get('/platform/admins/', expect=403)

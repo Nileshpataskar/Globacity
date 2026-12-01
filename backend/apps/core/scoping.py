@@ -163,7 +163,8 @@ class _CommunityRoleViewSetMixin:
                     tower_communities = Tower.objects.filter(pk__in=towers).values('community_id')
                     q |= Q(**{f'{self.community_lookup}__in': tower_communities})
                 qs = qs.filter(q)
-                if towers and self.tower_lookup and '__' in self.tower_lookup + self.community_lookup:
+                if towers and self.tower_lookup:
+                    # OR-ing a tower join can repeat rows (e.g. a community once per tower): de-duplicate.
                     qs = qs.distinct()
         else:
             ids = community_ids_for(self.request.user, self.request_roles)

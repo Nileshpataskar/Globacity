@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowLeft, ArrowRight, Building2, KeyRound, LockKeyhole, ReceiptText, ShieldCheck, Smartphone, Users } from 'lucide-react';
 import { api, tokens } from '../api.js';
-import { useSession } from '../session.jsx';
+import { useSession, BtnSpinner } from '../session.jsx';
 import { BrandMark, Wordmark } from './Brand.jsx';
 
 /** Password login (e.g. "admin") or one-time code to the phone (tower admins, managers). */
@@ -142,7 +142,7 @@ export default function Login() {
                 <small className="hint">Open Google Authenticator or Microsoft Authenticator and enter the current code for GlobaCity.</small>
               </label>
               <button className="btn primary block" disabled={busy || authCode.replace(/\s/g, '').length < 6}>
-                {busy ? 'Verifying…' : <>Verify &amp; sign in <ArrowRight size={17} /></>}
+                {busy ? <><BtnSpinner /> Verifying…</> : <>Verify &amp; sign in <ArrowRight size={17} /></>}
               </button>
               <button type="button" className="btn ghost block" style={{ marginTop: 8 }} onClick={() => restart()}>
                 <ArrowLeft size={16} /> Back to sign in
@@ -156,7 +156,7 @@ export default function Login() {
               <label className="field"><span>Password</span>
                 <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
               </label>
-              <button className="btn primary block" disabled={busy}>{busy ? 'Signing in…' : <>Sign in <ArrowRight size={17} /></>}</button>
+              <button className="btn primary block" disabled={busy}>{busy ? <><BtnSpinner /> Signing in…</> : <>Sign in <ArrowRight size={17} /></>}</button>
             </form>
           ) : !codeSent ? (
             <form onSubmit={sendCode}>
@@ -164,7 +164,7 @@ export default function Login() {
                 <input type="tel" autoFocus value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+919812345678" required />
                 <small className="hint">The phone number your community admin added you with.</small>
               </label>
-              <button className="btn primary block" disabled={busy}>{busy ? 'Sending…' : <>Send code <ArrowRight size={17} /></>}</button>
+              <button className="btn primary block" disabled={busy}>{busy ? <><BtnSpinner /> Sending…</> : <>Send code <ArrowRight size={17} /></>}</button>
             </form>
           ) : (
             <form onSubmit={verify}>
@@ -172,7 +172,7 @@ export default function Login() {
               <label className="field"><span>Code sent to {phone}</span>
                 <input type="text" inputMode="numeric" autoFocus value={code} onChange={(e) => setCode(e.target.value)} required />
               </label>
-              <button className="btn primary block" disabled={busy}>{busy ? 'Verifying…' : <>Verify &amp; sign in <ArrowRight size={17} /></>}</button>
+              <button className="btn primary block" disabled={busy}>{busy ? <><BtnSpinner /> Verifying…</> : <>Verify &amp; sign in <ArrowRight size={17} /></>}</button>
               <button type="button" className="btn ghost block" style={{ marginTop: 8 }} onClick={() => { setCodeSent(null); setCode(''); }}>
                 Use a different number
               </button>

@@ -674,7 +674,8 @@ export const NAV = [
   ['Moderation', [['r/forum', 'Forum', 'forum'], ['r/classifieds', 'Classifieds', 'classifieds']]],
   ['People', [['r/staff', 'Staff & roles', 'staff'], ['r/emergency-contacts', 'Emergency contacts', 'emergency-contacts']]],
   ['Compliance', [['audit-log', 'Audit log'], ['security', 'Account security']]],
-  ['Platform', [['r/platform-communities', 'All communities', 'platform-communities'], ['r/platform-cities', 'Cities', 'platform-cities']]],
+  ['Platform', [['admins', 'Admins & access'], ['r/platform-communities', 'All communities', 'platform-communities'],
+    ['r/platform-cities', 'Cities', 'platform-cities']]],
 ];
 
 for (const [key, r] of Object.entries(R)) r.key = key;

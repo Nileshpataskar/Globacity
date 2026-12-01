@@ -4,7 +4,7 @@ import { Building2, Pencil, Plus, RefreshCw, Search, Trash2, X, Zap } from 'luci
 import { api } from '../api.js';
 import { iconFor } from '../icons.js';
 import { R } from '../resources.js';
-import { Badge, Spinner, useSession } from '../session.jsx';
+import { Badge, Spinner, useSession, BtnSpinner } from '../session.jsx';
 import Form from './Form.jsx';
 import QuickAddFlats from './QuickAddFlats.jsx';
 
@@ -166,7 +166,7 @@ function ResourceList({ spec }) {
         <div className="bulk-bar">
           <b>{selected.size} selected</b>
           <span style={{ flex: 1 }} />
-          <button className="btn danger sm" disabled={deleting} onClick={bulkDelete}><Trash2 size={14} /> {deleting ? 'Deleting…' : 'Delete selected'}</button>
+          <button className="btn danger sm" disabled={deleting} onClick={bulkDelete}>{deleting ? <><BtnSpinner /> Deleting…</> : <><Trash2 size={14} /> Delete selected</>}</button>
           <button className="btn ghost sm" style={{ color: '#fff' }} onClick={() => setSelected(new Set())}><X size={14} /> Clear</button>
         </div>
       )}
@@ -330,8 +330,8 @@ function Detail({ spec, item, canEdit, canDelete, canAct, onEdit, onAction, onDo
   const details = spec.details ? spec.details(item) : spec.columns.filter((c) => c.label && c.value).map((c) => [c.label, c.value(item)]);
   const actions = canAct ? (spec.actions || []).filter((a) => !a.visible || a.visible(item)) : [];
 
-  const run = async (fn, success) => {
-    setBusy(true);
+  const run = async (fn, success, label = true) => {
+    setBusy(label);
     setError(null);
     try {
       await fn();
@@ -360,8 +360,9 @@ function Detail({ spec, item, canEdit, canDelete, canAct, onEdit, onAction, onDo
             onClick={() => {
               if (a.fields || a.custom) return onAction(a);
               if (a.confirm && !window.confirm(a.confirm)) return undefined;
-              return run(() => runAction(spec, item, a, {}, community), a.success || `${a.label}: done`);
+              return run(() => runAction(spec, item, a, {}, community), a.success || `${a.label}: done`, a.label);
             }}>
+            {busy === a.label && <BtnSpinner />}
             {a.custom === 'plan' && <Building2 size={15} />}{a.custom === 'quickFlats' && <Zap size={15} />}{a.label}
           </button>
         ))}
@@ -371,10 +372,10 @@ function Detail({ spec, item, canEdit, canDelete, canAct, onEdit, onAction, onDo
             onClick={() => {
               const warn = spec.key === 'towers' ? '\n\nThis also deletes all its flats and residents.' : '';
               if (window.confirm(`Delete "${spec.titleOf(item)}"? This cannot be undone.${warn}`)) {
-                run(() => api.del(itemUrl(spec, item)), 'Deleted');
+                run(() => api.del(itemUrl(spec, item)), 'Deleted', 'delete');
               }
             }}>
-            <Trash2 size={15} /> Delete
+            {busy === 'delete' ? <><BtnSpinner /> Deleting…</> : <><Trash2 size={15} /> Delete</>}
           </button>
         )}
       </div>

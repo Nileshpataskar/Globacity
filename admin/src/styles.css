@@ -194,6 +194,10 @@ svg.lucide { flex: none; }
 .btn.block { width: 100%; padding: 12px 15px; }
 .btn:disabled { opacity: .55; cursor: default; transform: none; }
 .btn.sm { padding: 6px 11px; font-size: 12.5px; border-radius: 9px; }
+/* Inline loader inside a button while its action runs. */
+.btn-spin { width: 14px; height: 14px; flex: none; border: 2px solid currentColor; border-right-color: transparent;
+  border-radius: 50%; animation: spin .7s linear infinite; opacity: .85; }
+.btn.busy { cursor: progress; }
 input[type=text], input[type=password], input[type=tel], input[type=number], input[type=date], input[type=datetime-local],
 input[type=search], select, textarea {
   width: 100%; border: 1px solid var(--border); background: var(--surface); border-radius: 11px; padding: 10px 12px; outline: none;

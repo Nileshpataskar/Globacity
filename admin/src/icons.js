@@ -41,6 +41,7 @@ export const ICONS = {
   approve: BadgeCheck,
   'audit-log': ScrollText,
   security: LockKeyhole,
+  admins: UserCog,
 };
 
 export const iconFor = (key) => ICONS[key] || LayoutDashboard;

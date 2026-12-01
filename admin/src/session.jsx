@@ -188,6 +188,11 @@ export function Badge({ value }) {
   return <span className={`badge ${tone || ''}`}>{label}</span>;
 }
 
+/** Small spinner shown inside a button while its action runs. */
+export function BtnSpinner() {
+  return <span className="btn-spin" aria-hidden="true" />;
+}
+
 export function Spinner() {
   return <div className="spinner" aria-label="Loading" />;
 }

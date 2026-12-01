@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Copy, LockKeyhole, LogOut, MonitorSmartphone, RefreshCw, ShieldCheck, ShieldOff } from 'lucide-react';
 import { api, tokens } from '../api.js';
 import { F } from '../resources.js';
-import { Spinner, useSession } from '../session.jsx';
+import { Spinner, useSession, BtnSpinner } from '../session.jsx';
 
 /** Groups a base32 secret in fours so it is easy to type into an authenticator app. */
 const groupSecret = (s) => (s || '').replace(/(.{4})/g, '$1 ').trim();
@@ -120,7 +120,7 @@ function TwoFactorCard() {
 
       {!enabled && !setup && (
         <button className="btn primary" disabled={busy} onClick={start}>
-          <ShieldCheck size={16} /> {busy ? 'Preparing…' : 'Turn on two-factor authentication'}
+          {busy ? <><BtnSpinner /> Preparing…</> : <><ShieldCheck size={16} /> Turn on two-factor authentication</>}
         </button>
       )}
 
@@ -141,7 +141,7 @@ function TwoFactorCard() {
               <CodeField value={code} onChange={setCode} label="4. Enter the 6-digit code the app shows" />
               <div className="row">
                 <button className="btn primary" disabled={busy || code.replace(/\s/g, '').length < 6}>
-                  {busy ? 'Checking…' : 'Verify & turn on'}
+                  {busy ? <><BtnSpinner /> Checking…</> : 'Verify & turn on'}
                 </button>
                 <button type="button" className="btn ghost" onClick={() => { setSetup(null); setError(null); }}>Cancel</button>
               </div>
@@ -161,7 +161,7 @@ function TwoFactorCard() {
           <CodeField value={code} onChange={setCode} label="Enter a current code to turn it off" />
           <div className="row">
             <button className="btn danger" disabled={busy || code.replace(/\s/g, '').length < 6}>
-              {busy ? 'Turning off…' : 'Turn off two-factor authentication'}
+              {busy ? <><BtnSpinner /> Turning off…</> : 'Turn off two-factor authentication'}
             </button>
             <button type="button" className="btn ghost" onClick={() => { setDisabling(false); setError(null); }}>Cancel</button>
           </div>
@@ -213,7 +213,7 @@ function SessionsCard() {
           <button className="btn danger sm" disabled={!!busy}
             onClick={() => window.confirm('Sign out every other device? They will need to sign in again.')
               && act('others', () => api.post('/me/sessions/sign-out-others/'))}>
-            <LogOut size={14} /> {busy === 'others' ? 'Signing out…' : 'Sign out all other devices'}
+            {busy === 'others' ? <><BtnSpinner /> Signing out…</> : <><LogOut size={14} /> Sign out all other devices</>}
           </button>
         )}
       </div>
@@ -240,7 +240,7 @@ function SessionsCard() {
                     {r.is_current ? <span className="badge primary">This device</span> : (
                       <button className="btn ghost sm" disabled={!!busy}
                         onClick={() => act(r.id, () => api.del(`/me/sessions/${r.id}/`))}>
-                        <LogOut size={14} /> {busy === r.id ? 'Signing out…' : 'Sign out'}
+                        {busy === r.id ? <><BtnSpinner /> Signing out…</> : <><LogOut size={14} /> Sign out</>}
                       </button>
                     )}
                   </td>

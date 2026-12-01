@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api.js';
 import { F } from '../resources.js';
-import { useSession } from '../session.jsx';
+import { useSession, BtnSpinner } from '../session.jsx';
 
 const read = (obj, key) => key.split('.').reduce((v, k) => (v && typeof v === 'object' ? v[k] : undefined), obj);
 
@@ -196,7 +196,7 @@ export default function Form({ fields, initial, submitLabel = 'Save', onSubmit, 
       </fieldset>
       {!readOnly && (
         <div className="row" style={{ marginTop: 8 }}>
-          <button className="btn primary" type="submit" disabled={saving}>{saving ? 'Saving…' : submitLabel}</button>
+          <button className="btn primary" type="submit" disabled={saving}>{saving ? <><BtnSpinner /> Saving…</> : submitLabel}</button>
           {onCancel && <button className="btn ghost" type="button" onClick={onCancel}>Cancel</button>}
         </div>
       )}

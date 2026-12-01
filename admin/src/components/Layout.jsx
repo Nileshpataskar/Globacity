@@ -10,7 +10,7 @@ import { Wordmark } from './Brand.jsx';
 /** Pages a tower admin can't use (community-wide settings and modules). */
 const COMMUNITY_ONLY_ROUTES = ['settings'];
 /** Pages that work without a selected community. */
-const ACCOUNT_ROUTES = ['/security', '/audit-log'];
+const ACCOUNT_ROUTES = ['/security', '/audit-log', '/admins'];
 
 const initials = (name) => (name || '?').trim().split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
 
@@ -35,6 +35,7 @@ export default function Layout() {
     const spec = key ? R[key] : null;
     if (spec?.platformOnly) return isPlatformAdmin;
     if (route === 'audit-log') return access.canAudit;
+    if (route === 'admins') return isPlatformAdmin;
     if (route === 'bulk-bill') return s.canWrite(true);
     if (isTowerAdmin && (spec?.communityOnly || COMMUNITY_ONLY_ROUTES.includes(route))) return false;
     return true;

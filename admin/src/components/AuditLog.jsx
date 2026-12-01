@@ -4,7 +4,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api.js';
 import { F } from '../resources.js';
-import { Spinner, useSession } from '../session.jsx';
+import { Spinner, useSession, BtnSpinner } from '../session.jsx';
 
 const PAGE_SIZE = 50;
 
@@ -126,11 +126,11 @@ export default function AuditLog() {
         <button className="btn" onClick={load} title="Refresh"><RefreshCw size={15} /> Refresh</button>
         {isPlatformAdmin && (
           <button className="btn" onClick={runVerify} disabled={verifying}>
-            <ShieldCheck size={15} /> {verifying ? 'Checking…' : 'Verify integrity'}
+            {verifying ? <><BtnSpinner /> Checking…</> : <><ShieldCheck size={15} /> Verify integrity</>}
           </button>
         )}
         <button className="btn primary" onClick={exportCsv} disabled={exporting}>
-          <Download size={15} /> {exporting ? 'Exporting…' : 'Export CSV'}
+          {exporting ? <><BtnSpinner /> Exporting…</> : <><Download size={15} /> Export CSV</>}
         </button>
       </div>
 

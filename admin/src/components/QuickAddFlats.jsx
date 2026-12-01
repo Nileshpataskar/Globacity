@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Building2, Check, Minus, Plus, Trash2, X } from 'lucide-react';
 import { api } from '../api.js';
 import { F } from '../resources.js';
-import { Spinner, useSession } from '../session.jsx';
+import { Spinner, useSession, BtnSpinner } from '../session.jsx';
 
 const pad2 = (n) => String(n).padStart(2, '0');
 
@@ -187,7 +187,7 @@ function ExistingPlan({ tower, units, occupancy, notify, onChanged, onAdd }) {
       <div className="row" style={{ marginTop: 16 }}>
         {selected.size > 0 ? (
           <>
-            <button className="btn danger" disabled={busy} onClick={del}><Trash2 size={15} /> Delete {selected.size} selected</button>
+            <button className="btn danger" disabled={busy} onClick={del}>{busy ? <BtnSpinner /> : <Trash2 size={15} />} Delete {selected.size} selected</button>
             <button className="btn ghost" onClick={() => setSelected(new Set())}>Clear selection</button>
           </>
         ) : (
@@ -320,7 +320,7 @@ function PlanEditor({ tower, preset, existing, notify, onCreated, onCancel }) {
       </div>
       <div className="row">
         <button className="btn primary" disabled={!toCreate.length || saving} onClick={create}>
-          <Check size={16} /> {saving ? 'Creating…' : `Create ${toCreate.length} flats`}
+          {saving ? <><BtnSpinner /> Creating…</> : <><Check size={16} /> Create {toCreate.length} flats</>}
         </button>
         <button type="button" className="btn ghost" onClick={onCancel}>Cancel</button>
       </div>

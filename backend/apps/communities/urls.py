@@ -2,9 +2,11 @@ from django.urls import path
 from rest_framework.routers import DefaultRouter
 
 from . import views
+from .admin_access import PlatformAdminViewSet
 
 router = DefaultRouter()
 router.register('platform/communities', views.PlatformCommunityViewSet, basename='platform-community')
+router.register('platform/admins', PlatformAdminViewSet, basename='platform-admin')
 router.register('manage/communities', views.ManageCommunityViewSet, basename='manage-community')
 router.register('manage/towers', views.ManageTowerViewSet, basename='manage-tower')
 router.register('manage/units', views.ManageUnitViewSet, basename='manage-unit')

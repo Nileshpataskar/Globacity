@@ -3,6 +3,7 @@ import Dashboard from './components/Dashboard.jsx';
 import Layout from './components/Layout.jsx';
 import Login from './components/Login.jsx';
 import AuditLog from './components/AuditLog.jsx';
+import Admins from './components/Admins.jsx';
 import { BulkBill, CommunitySettings } from './components/Pages.jsx';
 import ResourcePage from './components/ResourcePage.jsx';
 import Security from './components/Security.jsx';
@@ -22,6 +23,7 @@ function Gate() {
           <Route path="/settings" element={<CommunitySettings />} />
           <Route path="/security" element={<Security />} />
           <Route path="/audit-log" element={<AuditLog />} />
+          <Route path="/admins" element={<Admins />} />
           <Route path="*" element={<Navigate to="/overview" replace />} />
         </Route>
       </Routes>

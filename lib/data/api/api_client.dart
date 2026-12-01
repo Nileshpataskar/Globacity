@@ -48,7 +48,8 @@ class ApiClient {
 
   Future<void>? _refreshing;
 
-  /// Names this device in the person's "Signed-in devices" list, e.g. "GlobaCity · Android".
+  /// Names this device in the person's "Signed-in devices" list, e.g. "GlobaCity - Android".
+  /// Plain ASCII only: dart:io rejects any other character in a header value and the request fails.
   static String get deviceName {
     final platform = kIsWeb
         ? 'Web'
@@ -60,7 +61,7 @@ class ApiClient {
             TargetPlatform.linux => 'Linux',
             TargetPlatform.fuchsia => 'Fuchsia',
           };
-    return '${AppConfig.appName} · $platform';
+    return '${AppConfig.appName} - $platform'.replaceAll(RegExp(r'[^\x20-\x7E]'), '');
   }
 
   void _onRequest(RequestOptions o, RequestInterceptorHandler h) {

@@ -49,7 +49,7 @@ export const DEVICE_NAME = (() => {
     : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
   const os = /iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'macOS'
     : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : '';
-  return `Admin dashboard · ${browser}${os ? ` on ${os}` : ''}`;
+  return `Admin dashboard - ${browser}${os ? ` on ${os}` : ''}`;
 })();
 
 function pickMessage(data) {

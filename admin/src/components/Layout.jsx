@@ -136,16 +136,6 @@ export default function Layout() {
               {community && <div className="sub">{[community.city_name, community.currency].filter(Boolean).join(' · ')}</div>}
             </div>
           </div>
-          <div className="spacer" />
-          <span className="badge primary plain">{s.roleLabel}</span>
-          <Link to="/security" className="user-box" title="Account security: two-factor authentication and signed-in devices">
-            <div className="meta">
-              <div style={{ fontWeight: 650, color: 'var(--text)' }}>{userName}</div>
-              <div className="small muted">{s.user?.two_factor_enabled ? '2FA on · ' : ''}{s.user?.phone}</div>
-            </div>
-            <span className="avatar">{initials(userName)}</span>
-          </Link>
-          <button className="btn ghost sm" onClick={s.logout} title="Log out"><LogOut size={16} /></button>
         </header>
         <main className="content" key={location.pathname}>
           {mustSetUp2fa && location.pathname !== '/security' && <Navigate to="/security" replace />}

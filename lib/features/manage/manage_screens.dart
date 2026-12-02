@@ -575,7 +575,6 @@ class ManageMoreScreen extends ConsumerWidget {
           if (platform)
             TileGroup(title: 'Platform', children: [
               tile(platformCommunities, subtitle: 'Create and edit communities'),
-              tile(platformCities),
             ]),
           TileGroup(title: 'Account', children: [
             MenuTile(icon: Icons.notifications_none_rounded, title: 'Notifications', onTap: () => context.push(Routes.notifications)),

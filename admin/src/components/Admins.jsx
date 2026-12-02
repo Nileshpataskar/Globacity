@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { F } from '../resources.js';
 import { BtnSpinner, ROLE_LABELS, useSession } from '../session.jsx';
 import DataTable from './DataTable.jsx';
+import PhoneInput, { phoneProblem } from './PhoneInput.jsx';
 import { Drawer } from './ResourcePage.jsx';
 
 /** Dashboard roles a platform admin can grant, with what each one may do. */
@@ -137,6 +138,7 @@ export default function Admins() {
 }
 
 function AdminForm({ item, isMe, onSaved, onCancel }) {
+  const { community } = useSession();
   const editing = !!item;
   const [form, setForm] = useState(() => ({
     full_name: item?.full_name || '',
@@ -176,6 +178,7 @@ function AdminForm({ item, isMe, onSaved, onCancel }) {
     e.preventDefault();
     setError(null);
     if (!form.full_name.trim() || !form.phone.trim()) return setError('Name and phone are required.');
+    if (phoneProblem(form.phone)) return setError(phoneProblem(form.phone));
     if (grants.some((g) => !g.community)) return setError('Pick a community for each access row, or remove the empty row.');
     if (!form.is_platform_admin && !grants.length) return setError('Add at least one community they can manage.');
     const body = {
@@ -216,9 +219,9 @@ function AdminForm({ item, isMe, onSaved, onCancel }) {
       <fieldset disabled={!!busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
         <label className="field"><span>Full name *</span>
           <input type="text" value={form.full_name} onChange={(e) => set('full_name', e.target.value)} /></label>
-        <label className="field"><span>Phone *</span>
-          <input type="tel" placeholder="+971501234567" value={form.phone} onChange={(e) => set('phone', e.target.value)} />
-          <small className="hint">International format. They can sign in with a code sent to this number.</small></label>
+        <div className="field"><span>Phone *</span>
+          <PhoneInput value={form.phone} onChange={(v) => set('phone', v)} defaultCountry={community?.country} />
+          <small className="hint">They can sign in with a code sent to this number.</small></div>
         <label className="field"><span>Email</span>
           <input type="text" value={form.email} onChange={(e) => set('email', e.target.value)} /></label>
         <label className="field"><span><KeyRound size={13} /> {editing && item.has_password ? 'New password' : 'Password'}</span>

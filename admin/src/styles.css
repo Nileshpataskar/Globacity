@@ -207,6 +207,13 @@ svg.lucide { flex: none; }
 /* Two cards side by side on wide screens (e.g. Account security). */
 .grid.pair { grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); align-items: start; max-width: 1400px; }
 .page-head { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; flex-wrap: wrap; animation: fadeUp .4s var(--ease) both; }
+/* The page title and its buttons stay in place under the top bar while the page scrolls. */
+.content > .page-head {
+  position: sticky; top: 64px; z-index: 4; margin: 0 -32px 22px; padding: 18px 32px 16px;
+  background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: saturate(1.6) blur(12px);
+  border-bottom: 1px solid var(--border);
+}
+.content > .page-head:first-child { margin-top: -28px; }
 .page-head .grow { flex: 1; min-width: 220px; }
 .page-icon {
   width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; color: #fff; flex: none;
@@ -242,8 +249,8 @@ input[type=search], select, textarea {
 }
 input:focus, select:focus, textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 4px var(--primary-soft); }
 textarea { min-height: 96px; resize: vertical; }
-label.field { display: block; margin-bottom: 16px; }
-label.field > span { display: block; font-weight: 600; font-size: 13px; margin-bottom: 6px; }
+label.field, div.field { display: block; margin-bottom: 16px; }
+label.field > span, div.field > span { display: block; font-weight: 600; font-size: 13px; margin-bottom: 6px; }
 label.field .hint, .hint { display: block; color: var(--muted); font-size: 12px; margin-top: 5px; }
 .check { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 14px; cursor: pointer; }
 .check input { margin-top: 3px; width: 17px; height: 17px; accent-color: var(--primary); }
@@ -396,6 +403,10 @@ td .sub { color: var(--muted); font-size: 12px; font-weight: 400; }
   .sidebar.open { left: 0; }
   .btn.menu-btn { display: inline-flex; }
   .content { padding: 16px; }
+  .content > .page-head { margin: 0 -16px 16px; padding: 12px 16px; gap: 10px; }
+  .content > .page-head:first-child { margin-top: -16px; }
+  .content > .page-head h1 { font-size: 20px; }
+  .content > .page-head .grow > p, .content > .page-head .page-icon { display: none; }
   .grid.pair { grid-template-columns: 1fr; }
   .topbar { padding: 0 16px; }
   .user-box .meta { display: none; }
@@ -521,7 +532,7 @@ pre.json { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(-
 .side-card .field { margin-bottom: 12px; }
 .side-card .field > span { display: block; font-weight: 600; font-size: 12.5px; margin-bottom: 6px; color: var(--text); }
 .side-card .grid .field { margin-bottom: 10px; }
-.stepper-field { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.field.stepper-field { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .stepper-field > span { margin-bottom: 0 !important; }
 .core-list { display: grid; gap: 4px; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--border); }
 .core-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; padding: 4px 2px 4px 4px; border-radius: 10px; }
@@ -709,3 +720,42 @@ th.sorted .th-sort svg { opacity: 1; }
 .pg:disabled { opacity: .4; cursor: default; }
 .pg-gap { color: var(--muted); padding: 0 2px; }
 @media (max-width: 640px) { .pager { justify-content: space-between; } .pager .count { flex-basis: 100%; } }
+
+/* Country + city picker */
+.place-picker { display: grid; gap: 0; }
+.combo { position: relative; }
+.combo-input { position: relative; display: flex; align-items: center; }
+.combo-input svg { position: absolute; left: 12px; color: var(--muted); pointer-events: none; }
+.combo-input input { padding-left: 34px; width: 100%; }
+.combo-list {
+  position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 6px; list-style: none;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 12px 32px rgba(16, 24, 40, .14);
+  max-height: 280px; overflow-y: auto;
+}
+.combo-list button {
+  all: unset; box-sizing: border-box; display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+  width: 100%; padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: 14px; color: var(--text);
+}
+.combo-list button small { color: var(--muted); font-size: 12px; }
+.combo-list button:hover, .combo-list button.active { background: var(--primary-soft); color: var(--primary); }
+.combo-note { padding: 8px 10px; font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--border); margin-top: 4px; }
+
+/* Phone number: country code picker + local digits */
+.phone-input {
+  display: flex; align-items: stretch; border: 1px solid var(--border); border-radius: 10px; background: var(--surface);
+  transition: border-color .15s, box-shadow .15s; overflow: hidden;
+}
+.phone-input:focus-within { border-color: var(--primary); box-shadow: 0 0 0 4px var(--primary-soft); }
+.phone-input.incomplete .phone-count { color: var(--warning); }
+.phone-country {
+  position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 0 10px 0 12px; flex: none;
+  background: var(--surface-2); border-right: 1px solid var(--border); font-weight: 600; font-size: 14px; cursor: pointer;
+  color: var(--text); white-space: nowrap;
+}
+.phone-country svg { color: var(--muted); }
+.phone-country select { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.phone-input input[type=tel] {
+  flex: 1; min-width: 0; border: 0 !important; box-shadow: none !important; background: transparent;
+  letter-spacing: .04em; font-variant-numeric: tabular-nums;
+}
+.phone-count { align-self: center; padding: 0 12px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }

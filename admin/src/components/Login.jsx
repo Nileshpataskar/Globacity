@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ArrowLeft, ArrowRight, Building2, KeyRound, LockKeyhole, ReceiptText, ShieldCheck, Smartphone, Users } from 'lucide-react';
+import PhoneInput, { phoneProblem } from './PhoneInput.jsx';
 import { api, tokens } from '../api.js';
 import { useSession, BtnSpinner } from '../session.jsx';
 import { Wordmark } from './Brand.jsx';
@@ -10,7 +11,7 @@ export default function Login() {
   const [mode, setMode] = useState('password');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
-  const [phone, setPhone] = useState('+91');
+  const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [codeSent, setCodeSent] = useState(null);
   const [error, setError] = useState(null);
@@ -75,6 +76,8 @@ export default function Login() {
 
   const sendCode = (e) => {
     e.preventDefault();
+    const problem = phone ? phoneProblem(phone) : 'Enter your mobile number';
+    if (problem) return setError(problem);
     attempt(async () => {
       const res = await api.post('/auth/otp/request/', { phone: phone.replace(/\s/g, '') }, { auth: false });
       setCodeSent(res);
@@ -161,10 +164,10 @@ export default function Login() {
             </form>
           ) : !codeSent ? (
             <form onSubmit={sendCode}>
-              <label className="field"><span>Mobile number</span>
-                <input type="tel" autoFocus value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+919812345678" required />
+              <div className="field"><span>Mobile number</span>
+                <PhoneInput value={phone} onChange={setPhone} autoFocus />
                 <small className="hint">The phone number your community admin added you with.</small>
-              </label>
+              </div>
               <button className="btn primary block" disabled={busy}>{busy ? <><BtnSpinner /> Sending…</> : <>Send code <ArrowRight size={17} /></>}</button>
             </form>
           ) : (

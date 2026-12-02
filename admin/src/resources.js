@@ -129,7 +129,7 @@ R.residents = {
   fields: [
     { key: 'unit', label: 'Flat', type: 'ref', ref: '/manage/units/', refLabel: 'label', required: true },
     { key: 'role', label: 'Role', type: 'choice', choices: ['owner', 'tenant', 'family'], required: true, initial: 'owner', labels: ROLE_LABELS },
-    { key: 'user_phone', label: 'Mobile number', type: 'phone', required: true, hint: 'With country code, e.g. +919812345678. They log in with this number.' },
+    { key: 'user_phone', label: 'Mobile number', type: 'phone', required: true, hint: 'They sign in to the app with this number.' },
     { key: 'full_name', label: 'Full name' },
     { key: 'lease_start', label: 'Tenancy starts (tenants only)', type: 'date' },
     { key: 'lease_end', label: 'Tenancy ends (tenants only)', type: 'date' },
@@ -275,7 +275,7 @@ R.staff = {
     { key: 'towers', label: 'Only these towers (tower admin)', type: 'refMulti', ref: '/manage/towers/',
       hint: 'Pick towers to make this person a tower admin: they see and approve only those towers. Leave empty for the whole community.' },
     { key: 'user_phone', label: 'App login phone', type: 'phone',
-      hint: 'Fill this to give them a login (also later, for someone shown as "Directory only"). With country code, e.g. +919812345678. They sign in to this dashboard (admins, managers, finance, board, auditors) or the app (guards) with a code sent to this number. Leave empty to keep their login as it is.' },
+      hint: 'Fill this to give them a login (also later, for someone shown as "Directory only"). They sign in to this dashboard (admins, managers, finance, board, auditors) or the app (guards) with a code sent to this number. Leave empty to keep their login as it is.' },
     { key: 'phone', label: 'Contact phone', type: 'phone' },
     { key: 'designation', label: 'Designation', hint: 'e.g. Tower A secretary' },
     { key: 'shift', label: 'Shift', hint: 'e.g. Day 8am–8pm' },
@@ -724,23 +724,12 @@ R['platform-communities'] = {
   empty: 'After adding a community, add its admin under Staff & roles.',
   fields: [
     { key: 'name', label: 'Name', required: true },
-    { key: 'city', label: 'City', type: 'ref', ref: '/platform/cities/', refCommunity: false, required: true },
+    { key: 'place', label: 'Country and city', type: 'place', required: true,
+      hint: 'Any country and city. Currency, phone format and timezone come from the country.' },
     { key: 'address', label: 'Address', type: 'multiline' },
     { key: 'contact_phone', label: 'Office phone', type: 'phone' },
     { key: 'legal_name', label: 'Legal name of billing entity', hint: 'Printed on bills; leave empty to use the community name.' },
     { key: 'tax_registration_number', label: 'VAT TRN', hint: 'Printed on tax invoices.' },
-    { key: 'is_active', label: 'Active', type: 'boolean', initial: true },
-  ],
-};
-
-R['platform-cities'] = {
-  title: 'Cities', path: '/platform/cities/', icon: '🗺️', platformOnly: true,
-  columns: [{ label: 'City', value: (j) => j.name }, { label: 'State', value: (j) => j.state }, { label: 'Country', value: (j) => j.country_name }],
-  titleOf: (j) => j.name, sendCommunity: false, filterByCommunity: false, createLabel: 'Add city', bulkDelete: false,
-  fields: [
-    { key: 'country', label: 'Country', type: 'ref', ref: '/platform/countries/', refCommunity: false, required: true },
-    { key: 'name', label: 'City', required: true },
-    { key: 'state', label: 'State / region' },
     { key: 'is_active', label: 'Active', type: 'boolean', initial: true },
   ],
 };
@@ -789,8 +778,7 @@ export const NAV = [
   ['Moderation', [['r/forum', 'Forum', 'forum'], ['r/classifieds', 'Classifieds', 'classifieds']]],
   ['People', [['r/staff', 'Staff & roles', 'staff'], ['r/emergency-contacts', 'Emergency contacts', 'emergency-contacts']]],
   ['Compliance', [['audit-log', 'Audit log'], ['security', 'Account security']]],
-  ['Platform', [['admins', 'Admins & access'], ['r/platform-communities', 'All communities', 'platform-communities'],
-    ['r/platform-cities', 'Cities', 'platform-cities']]],
+  ['Platform', [['admins', 'Admins & access'], ['r/platform-communities', 'All communities', 'platform-communities']]],
 ];
 
 for (const [key, r] of Object.entries(R)) r.key = key;

@@ -1,7 +1,7 @@
 /* One Lucide icon per dashboard area (sidebar, page headers, empty states). */
 import {
   AlertTriangle, BadgeCheck, Building2, CalendarCheck, CalendarDays, CircleDollarSign, DoorOpen, FileText,
-  Fence, Hammer, HeartPulse, LayoutDashboard, Landmark, Map, Megaphone, MessagesSquare, ReceiptText,
+  Fence, Hammer, HeartPulse, LayoutDashboard, Landmark, Megaphone, MessagesSquare, ReceiptText,
   ShieldAlert, Siren, Settings, Tags, Truck, UserCog, Users, Vote, Wallet, Wrench, Footprints, ShoppingBag, Bookmark,
   ShieldCheck, Clock, ScrollText, LockKeyhole,
 } from 'lucide-react';
@@ -36,7 +36,6 @@ export const ICONS = {
   staff: UserCog,
   'emergency-contacts': HeartPulse,
   'platform-communities': Landmark,
-  'platform-cities': Map,
   money: CircleDollarSign,
   approve: BadgeCheck,
   'audit-log': ScrollText,

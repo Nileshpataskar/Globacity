@@ -752,27 +752,12 @@ final platformCommunities = ResourceSpec(
   emptyMessage: 'After adding a community, add its admin under Staff & roles.',
   fields: const [
     FieldSpec('name', 'Name', required: true),
-    FieldSpec('city', 'City', type: FieldType.ref, refPath: '/platform/cities/', refCommunity: false, required: true),
+    // Any country and city: the server creates them on first use (change them later in the web dashboard).
+    FieldSpec('country_code', 'Country', type: FieldType.ref, refPath: '/platform/geo/countries/', refValue: 'iso2',
+        refCommunity: false, required: true, createOnly: true),
+    FieldSpec('city_name', 'City', required: true, createOnly: true, hint: 'e.g. Dubai, Pune'),
     FieldSpec('address', 'Address', type: FieldType.multiline),
     FieldSpec('contact_phone', 'Office phone', type: FieldType.phone),
-    FieldSpec('is_active', 'Active', type: FieldType.boolean, initial: true),
-  ],
-);
-
-final platformCities = ResourceSpec(
-  key: 'platform-cities',
-  title: 'Cities',
-  icon: Icons.map_rounded,
-  path: '/platform/cities/',
-  titleOf: (j) => _s(j, 'name'),
-  subtitleOf: (j) => _join([j['state'], j['country_name'] ?? j['country']]),
-  sendCommunity: false,
-  filterByCommunity: false,
-  createLabel: 'Add city',
-  fields: const [
-    FieldSpec('country', 'Country', type: FieldType.ref, refPath: '/platform/countries/', refCommunity: false, required: true),
-    FieldSpec('name', 'City', required: true),
-    FieldSpec('state', 'State / region'),
     FieldSpec('is_active', 'Active', type: FieldType.boolean, initial: true),
   ],
 );
@@ -781,7 +766,7 @@ final allResources = {
   for (final r in [
     memberships, towers, units, gates, staff, emergencyContacts, chargeTypes, invoices, payments, defaulters, tickets,
     ticketCategories, notices, polls, events, moveRequests, vendors, bookings, visitorLog, sos, incidents, forum,
-    classifieds, platformCommunities, platformCities,
+    classifieds, platformCommunities,
   ])
     r.key: r,
 };

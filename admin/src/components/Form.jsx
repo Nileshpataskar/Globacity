@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api.js';
 import { F } from '../resources.js';
 import { useSession, BtnSpinner } from '../session.jsx';
+import PhoneInput, { phoneProblem } from './PhoneInput.jsx';
+import PlacePicker from './PlacePicker.jsx';
 
 const read = (obj, key) => key.split('.').reduce((v, k) => (v && typeof v === 'object' ? v[k] : undefined), obj);
 
@@ -21,6 +23,8 @@ const toLocalInput = (iso) => {
 };
 
 function initialValue(field, initial) {
+  // Country + city: read from the community's `country` / `city_name`, sent as `country_code` / `city_name`.
+  if (field.type === 'place') return { country: initial?.country || '', city: initial?.city_name || '' };
   let v = initial ? read(initial, field.key) : undefined;
   if (v === undefined || v === null) v = field.initialFrom && initial ? initial[field.initialFrom] : field.initial;
   switch (field.type) {
@@ -67,6 +71,11 @@ export default function Form({ fields, initial, submitLabel = 'Save', onSubmit, 
     const body = {};
     for (const f of fields) {
       let v = values[f.key];
+      if (f.type === 'place') {
+        const changed = !initial || v.country !== initial.country || v.city.trim() !== initial.city_name;
+        if (changed && v.country && v.city.trim()) Object.assign(body, { country_code: v.country, city_name: v.city.trim() });
+        continue;
+      }
       switch (f.type) {
         case 'integer': v = v === '' ? null : parseInt(v, 10); break;
         case 'decimal': v = v === '' ? null : String(v).trim(); break;
@@ -91,6 +100,11 @@ export default function Form({ fields, initial, submitLabel = 'Save', onSubmit, 
     e.preventDefault();
     for (const f of fields) {
       const v = values[f.key];
+      if (f.type === 'place') {
+        if (f.required && !(v.country && v.city.trim())) { setError('Choose a country and a city'); return; }
+        continue;
+      }
+      if (f.type === 'phone' && phoneProblem(v)) { setError(`${f.label}: ${phoneProblem(v)}`); return; }
       if (f.required && (v === '' || v === null || (Array.isArray(v) && !v.length) || (f.type === 'lines' && !v.trim()))) {
         setError(`${f.label} is required`);
         return;
@@ -111,6 +125,16 @@ export default function Form({ fields, initial, submitLabel = 'Save', onSubmit, 
     const v = values[f.key];
     const hint = f.hint && <small className="hint">{f.hint}</small>;
     switch (f.type) {
+      case 'phone':
+        return (
+          <div className="field" key={f.key}>
+            <span>{label}</span>
+            <PhoneInput value={v} onChange={(nv) => set(f.key, nv)} defaultCountry={community?.country} />
+            {hint}
+          </div>
+        );
+      case 'place':
+        return <PlacePicker key={f.key} label={label} hint={f.hint} value={v} onChange={(nv) => set(f.key, nv)} />;
       case 'boolean':
         return (
           <label className="check" key={f.key}>

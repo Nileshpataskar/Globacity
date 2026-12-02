@@ -79,6 +79,7 @@ class FieldSpec {
     this.choices = const [],
     this.refPath,
     this.refLabel = 'name',
+    this.refValue = 'id',
     this.refCommunity = true,
     this.hint,
     this.createOnly = false,
@@ -95,6 +96,9 @@ class FieldSpec {
   /// For [FieldType.ref] / [FieldType.refMulti]: list endpoint and the label field.
   final String? refPath;
   final String refLabel;
+
+  /// Field of each option that is saved (e.g. `iso2` for countries).
+  final String refValue;
   final bool refCommunity;
   final String? hint;
 
@@ -879,6 +883,7 @@ class _ValuesFormScreenState extends ConsumerState<ValuesFormScreen> {
             if (!snap.hasData) return const LinearProgressIndicator();
             final options = snap.data!;
             String labelOf(Json o) => '${_read(o, f.refLabel) ?? o['name'] ?? o['id']}';
+            String valueOf(Json o) => '${o[f.refValue]}';
             if (f.type == FieldType.refMulti) {
               final selected = _values[f.key] as Set<String>;
               return InputDecorator(
@@ -887,20 +892,20 @@ class _ValuesFormScreenState extends ConsumerState<ValuesFormScreen> {
                   for (final o in options)
                     FilterChip(
                       label: Text(labelOf(o)),
-                      selected: selected.contains('${o['id']}'),
-                      onSelected: (on) => setState(() => on ? selected.add('${o['id']}') : selected.remove('${o['id']}')),
+                      selected: selected.contains(valueOf(o)),
+                      onSelected: (on) => setState(() => on ? selected.add(valueOf(o)) : selected.remove(valueOf(o))),
                     ),
                 ]),
               );
             }
-            final ids = options.map((o) => '${o['id']}').toSet();
+            final ids = options.map(valueOf).toSet();
             return DropdownButtonFormField<String>(
               initialValue: ids.contains(_values[f.key]) ? _values[f.key] as String : null,
               isExpanded: true,
               decoration: InputDecoration(labelText: label, helperText: f.hint),
               items: [
                 if (!f.required) const DropdownMenuItem<String>(value: null, child: Text('— None —')),
-                for (final o in options) DropdownMenuItem(value: '${o['id']}', child: Text(labelOf(o), overflow: TextOverflow.ellipsis)),
+                for (final o in options) DropdownMenuItem(value: valueOf(o), child: Text(labelOf(o), overflow: TextOverflow.ellipsis)),
               ],
               onChanged: (v) => setState(() => _values[f.key] = v),
             );

@@ -15,18 +15,40 @@ def unique_slug(name, model=Community):
 
 
 class CommunitySerializer(serializers.ModelSerializer):
-    city_name = serializers.CharField(source='city.name', read_only=True)
     country = serializers.CharField(source='city.country.iso2', read_only=True)
     currency = serializers.CharField(source='city.country.currency_id', read_only=True)
     slug = serializers.SlugField(required=False)
+    # Pick any country + city instead of a saved city: the rows are created on first use.
+    country_code = serializers.CharField(write_only=True, required=False, max_length=2,
+                                         help_text='ISO-2 country code, e.g. AE (use with city_name)')
+    city_name = serializers.CharField(required=False, max_length=100,
+                                      help_text='Any city of country_code, e.g. Dubai')
 
     class Meta:
         model = Community
+        extra_kwargs = {'city': {'required': False}}
         fields = [
-            'id', 'city', 'city_name', 'country', 'currency', 'name', 'slug', 'address', 'latitude', 'longitude',
+            'id', 'city', 'city_name', 'country_code', 'country', 'currency', 'name', 'slug', 'address', 'latitude', 'longitude',
             'contact_phone', 'contact_email', 'timezone', 'legal_name', 'tax_registration_number', 'logo',
             'primary_color', 'secondary_color', 'settings', 'is_active', 'created_at',
         ]
+
+    def validate(self, attrs):
+        from apps.locations import geo
+
+        code, typed = attrs.pop('country_code', None), attrs.pop('city_name', '').strip()
+        if code or typed:
+            if not (code and typed):
+                raise serializers.ValidationError({'city_name': 'Choose a country and a city.'})
+            attrs['city'] = geo.ensure_city(geo.ensure_country(code), typed)
+        if self.instance is None and not attrs.get('city'):
+            raise serializers.ValidationError({'city_name': 'Choose a country and a city.'})
+        return attrs
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data['city_name'] = instance.city.name
+        return data
 
     def create(self, validated_data):
         validated_data.setdefault('slug', unique_slug(validated_data['name']))
@@ -36,7 +58,11 @@ class CommunitySerializer(serializers.ModelSerializer):
 class ManagedCommunitySerializer(CommunitySerializer):
     """Community admins can edit branding and settings, not the city or slug."""
 
+    country_code = None
+    city_name = serializers.CharField(read_only=True)
+
     class Meta(CommunitySerializer.Meta):
+        fields = [f for f in CommunitySerializer.Meta.fields if f != 'country_code']
         read_only_fields = ['city', 'slug', 'is_active']
 
 

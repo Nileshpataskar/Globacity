@@ -46,6 +46,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          # Keeps Gradle / Kotlin downloads between runs, so builds don't depend on Maven Central every time.
+          cache: gradle
 
       - uses: subosito/flutter-action@v2
         with:
@@ -81,15 +83,24 @@ jobs:
       - name: Build GlobaCity
         run: |
           flutter pub get
-          flutter build apk --release --target-platform android-arm64 \
-            --build-number=${{ steps.meta.outputs.build_number }} --dart-define=API_URL=$API_URL
+          # Maven Central sometimes answers "429 Too Many Requests" to shared CI machines: wait and try again.
+          for attempt in 1 2 3; do
+            flutter build apk --release --target-platform android-arm64 \
+              --build-number=${{ steps.meta.outputs.build_number }} --dart-define=API_URL=$API_URL && break
+            [ "$attempt" = 3 ] && exit 1
+            echo "Build failed (attempt $attempt), retrying in $((attempt * 60))s"; sleep $((attempt * 60))
+          done
 
       - name: Build GlobaCity Guard
         working-directory: guard_app
         run: |
           flutter pub get
-          flutter build apk --release --target-platform android-arm64 \
-            --build-number=${{ steps.meta.outputs.build_number }} --dart-define=API_URL=$API_URL
+          for attempt in 1 2 3; do
+            flutter build apk --release --target-platform android-arm64 \
+              --build-number=${{ steps.meta.outputs.build_number }} --dart-define=API_URL=$API_URL && break
+            [ "$attempt" = 3 ] && exit 1
+            echo "Build failed (attempt $attempt), retrying in $((attempt * 60))s"; sleep $((attempt * 60))
+          done
 
       - uses: actions/setup-node@v7
         with:

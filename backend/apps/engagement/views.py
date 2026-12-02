@@ -10,6 +10,8 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 
+from apps.communities import occupancy
+from apps.communities.models import Membership
 from apps.core.permissions import MANAGER_ROLES, has_community_role, manager_scope
 from apps.core.scoping import (
     ManageReadOnlyViewSet,
@@ -503,18 +505,39 @@ class ManageMoveRequestViewSet(ManageReadOnlyViewSet):
         m = self.get_object()
         if m.status != MoveRequest.Status.PENDING and status_ != MoveRequest.Status.COMPLETED:
             raise ValidationError({'detail': 'Request has already been reviewed.'})
+        if status_ == MoveRequest.Status.COMPLETED and m.status not in (MoveRequest.Status.PENDING, MoveRequest.Status.APPROVED):
+            raise ValidationError({'detail': f'This request is {m.get_status_display().lower()}.'})
         s = ReviewNoteSerializer(data=self.request.data)
         s.is_valid(raise_exception=True)
+        # Move-out clearance: unpaid dues must be settled, or the admin approves anyway on purpose.
+        if m.move_type == MoveRequest.Type.MOVE_OUT and status_ in (MoveRequest.Status.APPROVED, MoveRequest.Status.COMPLETED) \
+                and not str(self.request.data.get('override_dues', '')).lower() in ('true', '1'):
+            amount, currency = occupancy.outstanding_dues(m.unit)
+            if amount:
+                raise ValidationError({'code': 'dues_outstanding',
+                                       'detail': f'{m.unit.label} has {currency} {amount:,.2f} unpaid. Ask them to clear it, '
+                                                 'or approve anyway.'})
         m.status, m.reviewed_by = status_, self.request.user
         m.review_note = s.validated_data.get('note', '')
         m.save()
+        moved = []
+        if status_ == MoveRequest.Status.COMPLETED:
+            membership = Membership.objects.filter(user=m.user, unit=m.unit).first()
+            if membership and m.move_type == MoveRequest.Type.MOVE_OUT:
+                moved = occupancy.move_out(membership, self.request.user, on=m.move_date, reason='Move-out completed')
+            elif membership and m.move_type == MoveRequest.Type.MOVE_IN and membership.status == Membership.Status.APPROVED:
+                membership.moved_in_at = m.move_date
+                membership.save(update_fields=['moved_in_at', 'updated_at'])
         notify([m.user], title, f'{m.get_move_type_display()} on {m.move_date}', CAT.COMMUNITY,
                {'move_request_id': m.id})
-        return Response(MoveRequestSerializer(m).data)
+        data = MoveRequestSerializer(m).data
+        data['moved_out'] = [p.user.full_name or p.user.phone for p in moved]
+        return Response(data)
 
     @extend_schema(request=ReviewNoteSerializer, responses=MoveRequestSerializer)
     @action(detail=True, methods=['post'])
     def approve(self, request, pk=None):
+        """Approve. A move-out with unpaid dues needs ``override_dues: true``."""
         return self._review(MoveRequest.Status.APPROVED, 'Move request approved')
 
     @extend_schema(request=ReviewNoteSerializer, responses=MoveRequestSerializer)
@@ -525,6 +548,7 @@ class ManageMoveRequestViewSet(ManageReadOnlyViewSet):
     @extend_schema(request=ReviewNoteSerializer, responses=MoveRequestSerializer)
     @action(detail=True, methods=['post'])
     def complete(self, request, pk=None):
+        """Mark done. A completed move-out moves the resident and their family out of the flat."""
         return self._review(MoveRequest.Status.COMPLETED, 'Move marked as completed')
 
 

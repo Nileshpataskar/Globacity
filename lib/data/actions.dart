@@ -18,6 +18,8 @@ class AppActions {
 
   Future<dynamic> _post(String path, [Object? data]) async => _api.post(path, data: data, unit: await _unit);
 
+  static String _day(DateTime d) => d.toIso8601String().substring(0, 10);
+
   // Properties ----------------------------------------------------------------
 
   Future<List<Community>> searchCommunities(String q) =>
@@ -34,15 +36,30 @@ class AppActions {
           .toList();
 
   /// Requests a unit. Returns true when the tower approves automatically (access right away).
-  Future<bool> joinUnit(String unitId, ResidentRole role) async {
-    final res = await _api.post('/me/units/', data: {'unit': unitId, 'role': role.name}) as Json;
+  /// [leaseStart] / [leaseEnd] are the tenancy dates (tenants only, optional).
+  Future<bool> joinUnit(String unitId, ResidentRole role, {String note = '', DateTime? leaseStart, DateTime? leaseEnd}) async {
+    final res = await _api.post('/me/units/', data: {
+      'unit': unitId,
+      'role': role.name,
+      if (note.isNotEmpty) 'note': note,
+      if (role == ResidentRole.tenant && leaseStart != null) 'lease_start': _day(leaseStart),
+      if (role == ResidentRole.tenant && leaseEnd != null) 'lease_end': _day(leaseEnd),
+    }) as Json;
     ref.invalidate(propertiesProvider);
     return res['status'] == 'approved';
   }
 
+  /// Cancels a pending request, or moves out of an approved flat (an owner / tenant's family moves out too).
   Future<void> leaveUnit(String membershipId) async {
     await _api.delete('/me/units/$membershipId/');
     ref.invalidate(propertiesProvider);
+    ref.invalidate(myHouseholdProvider);
+  }
+
+  /// Pending family requests and family members on my flats. [action]: approve | reject | remove.
+  Future<void> householdAction(String membershipId, String action) async {
+    await _api.post('/me/household/$membershipId/$action/');
+    ref.invalidate(myHouseholdProvider);
   }
 
   void selectUnit(String unitId) => ref.read(selectedUnitProvider.notifier).select(unitId);
@@ -195,12 +212,19 @@ class AppActions {
       _post('/services/bookings/', {'vendor': vendorId, 'slot_start': slot.toUtc().toIso8601String(), 'notes': notes});
 
   /// Creates the request, then uploads [documents] (document type -> photo).
-  Future<void> requestMove(Json body, {Map<String, XFile> documents = const {}}) async {
-    final id = ((await _post('/move-requests/', body)) as Json)['id'] as String;
+  Future<MoveRequest> requestMove(Json body, {Map<String, XFile> documents = const {}}) async {
+    final m = MoveRequest.fromJson(await _post('/move-requests/', body) as Json);
     for (final d in documents.entries) {
-      await _api.upload('/move-requests/$id/documents/', fields: {'doc_type': d.key}, files: {'file': d.value},
+      await _api.upload('/move-requests/${m.id}/documents/', fields: {'doc_type': d.key}, files: {'file': d.value},
           unit: await _unit);
     }
+    ref.invalidate(moveRequestsProvider);
+    return m;
+  }
+
+  Future<void> cancelMoveRequest(String id) async {
+    await _post('/move-requests/$id/cancel/');
+    ref.invalidate(moveRequestsProvider);
   }
 
   // Help desk ------------------------------------------------------------------

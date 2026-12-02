@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/router.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/utils/context_ext.dart';
+import '../../core/utils/formatters.dart';
 import '../../core/widgets/widgets.dart';
 import '../../data/actions.dart';
 import '../../data/models.dart';
@@ -31,6 +32,9 @@ class _JoinCommunityScreenState extends ConsumerState<JoinCommunityScreen> {
   Future<List<UnitOption>>? _units;
   UnitOption? _unit;
   ResidentRole _role = ResidentRole.owner;
+  DateTime? _leaseStart;
+  DateTime? _leaseEnd;
+  final _note = TextEditingController();
   bool _submitting = false;
 
   AppActions get _actions => ref.read(actionsProvider);
@@ -40,6 +44,7 @@ class _JoinCommunityScreenState extends ConsumerState<JoinCommunityScreen> {
   @override
   void dispose() {
     _debounce?.cancel();
+    _note.dispose();
     super.dispose();
   }
 
@@ -65,18 +70,47 @@ class _JoinCommunityScreenState extends ConsumerState<JoinCommunityScreen> {
         _units = _actions.units(_community!.id, t.id);
       });
 
+  Future<void> _pickLeaseDate({required bool start}) async {
+    final now = DateTime.now();
+    final current = start ? _leaseStart : _leaseEnd;
+    final initial = current ?? (start ? now : (_leaseStart ?? now).add(const Duration(days: 365)));
+    final d = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(now.year - 10),
+      lastDate: DateTime(now.year + 10),
+      helpText: start ? 'Tenancy start' : 'Tenancy end',
+    );
+    if (d == null) return;
+    setState(() {
+      if (start) {
+        _leaseStart = d;
+      } else {
+        _leaseEnd = d;
+      }
+    });
+  }
+
   Future<void> _submit() async {
     if (_unit == null) {
       context.showSnack('Select your unit');
       return;
     }
+    final tenant = _role == ResidentRole.tenant;
+    if (tenant && _leaseStart != null && _leaseEnd != null && !_leaseEnd!.isAfter(_leaseStart!)) {
+      context.showSnack('Tenancy end must be after the start date');
+      return;
+    }
     setState(() => _submitting = true);
-    final approved = await runAction(context, () => _actions.joinUnit(_unit!.id, _role));
+    final approved = await runAction(context, () => _actions.joinUnit(_unit!.id, _role, note: _note.text.trim(),
+        leaseStart: tenant ? _leaseStart : null, leaseEnd: tenant ? _leaseEnd : null));
     if (!mounted) return;
     setState(() => _submitting = false);
     if (approved == null) return;
     context.showSnack(approved
         ? 'Welcome to ${_community!.name}! You now have access.'
+        : _role == ResidentRole.family
+        ? 'Request sent. The flat\'s owner or tenant will be asked to approve it.'
         : 'Request sent to ${_community!.name} management for approval');
     context.go(Routes.home);
   }
@@ -214,7 +248,8 @@ class _JoinCommunityScreenState extends ConsumerState<JoinCommunityScreen> {
               builder: (context, snap) => !snap.hasData
                   ? (snap.hasError ? Text('${snap.error}') : const SkeletonLines(lines: 1))
                   : snap.data!.isEmpty
-                  ? _NotSetUp(message: '${_tower?.name ?? 'This tower'} has no flats yet. Please ask your community management to add them.')
+                  ? _NotSetUp(message: '${_tower?.name ?? 'This tower'} has no flats open to join right now. '
+                      'Flats still under construction are not listed. Please ask your community management.')
                   : DropdownMenu<UnitOption>(
                       expandedInsets: EdgeInsets.zero,
                       enableFilter: true,
@@ -237,6 +272,27 @@ class _JoinCommunityScreenState extends ConsumerState<JoinCommunityScreen> {
             onSelectionChanged: (s) => setState(() => _role = s.first),
           ),
         ),
+        if (_role == ResidentRole.tenant)
+          LabeledField(
+            label: 'Tenancy start / end (optional)',
+            child: Row(
+              children: [
+                Expanded(child: _DateBox(hint: 'Start date', value: _leaseStart, onTap: () => _pickLeaseDate(start: true))),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(child: _DateBox(hint: 'End date', value: _leaseEnd, onTap: () => _pickLeaseDate(start: false))),
+              ],
+            ),
+          ),
+        LabeledField(
+          label: 'Note (optional)',
+          child: TextField(
+            controller: _note,
+            maxLines: 2,
+            decoration: InputDecoration(
+              hintText: _role == ResidentRole.family ? 'e.g. I am the owner\'s daughter' : 'Anything the office should know',
+            ),
+          ),
+        ),
         const SizedBox(height: AppSpacing.sm),
         AppCard(
           color: context.palette.surfaceAlt,
@@ -245,8 +301,12 @@ class _JoinCommunityScreenState extends ConsumerState<JoinCommunityScreen> {
               Icon(Icons.info_outline_rounded, color: context.palette.info),
               const SizedBox(width: AppSpacing.md),
               Expanded(
-                child: Text('Your request will be verified by the community management. '
-                    'You may be asked for ownership or tenancy documents.', style: context.text.bodySmall),
+                child: Text(
+                    _role == ResidentRole.family
+                        ? 'The owner or tenant of this flat will be asked to approve your request in their app.'
+                        : 'Your request will be verified by the community management. '
+                            'You may be asked for ownership or tenancy documents.',
+                    style: context.text.bodySmall),
               ),
             ],
           ),
@@ -256,6 +316,28 @@ class _JoinCommunityScreenState extends ConsumerState<JoinCommunityScreen> {
       ],
     );
   }
+}
+
+/// Tappable date field (tenancy dates).
+class _DateBox extends StatelessWidget {
+  const _DateBox({required this.hint, required this.value, required this.onTap});
+
+  final String hint;
+  final DateTime? value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+        onTap: onTap,
+        child: Row(children: [
+          Icon(Icons.calendar_today_rounded, size: 18, color: context.palette.textMuted),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(value == null ? hint : Fmt.date(value!),
+                style: context.text.bodyMedium?.copyWith(color: value == null ? context.palette.textMuted : null)),
+          ),
+        ]),
+      );
 }
 
 /// Shown when a community has no towers, or a tower has no flats, yet.

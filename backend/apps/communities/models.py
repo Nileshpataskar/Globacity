@@ -75,6 +75,9 @@ class Tower(BaseModel):
     parking_slots = models.PositiveIntegerField(null=True, blank=True)
     contact_name = models.CharField(max_length=150, blank=True, help_text='Tower in-charge / contact person')
     contact_phone = models.CharField(max_length=20, blank=True)
+    #: Floor plan from the building designer: where flats, lifts, stairs and ducts sit on each floor.
+    #: {"floors": [{"floor": 3, "cells": [{"n": "301"}, {"k": "lift"}, {"n": "302"}, ...]}, ...]}
+    layout = models.JSONField(default=dict, blank=True)
 
     class Meta:
         ordering = ['name']
@@ -92,12 +95,19 @@ class Unit(BaseModel):
         OFFICE = 'office'
         SHOP = 'shop'
 
+    class Status(models.TextChoices):
+        READY = 'ready', 'Ready'
+        UNDER_CONSTRUCTION = 'under_construction', 'Under construction'
+        UNAVAILABLE = 'unavailable', 'Not available'
+
     tower = models.ForeignKey(Tower, on_delete=models.CASCADE, related_name='units')
     number = models.CharField(max_length=20)
     floor = models.SmallIntegerField(null=True, blank=True)
     unit_type = models.CharField(max_length=20, choices=Type.choices, default=Type.APARTMENT)
     bedrooms = models.PositiveSmallIntegerField(null=True, blank=True)
     area_sqft = models.PositiveIntegerField(null=True, blank=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.READY,
+                              help_text='Residents can only join flats that are ready')
 
     class Meta:
         ordering = ['tower__name', 'number']
@@ -152,10 +162,26 @@ class Membership(BaseModel):
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+'
     )
     approved_at = models.DateTimeField(null=True, blank=True)
+    #: Lives in the flat. Owners who rent it out live elsewhere: they keep owner rights, but gate calls go to residents.
+    is_resident = models.BooleanField(default=True)
+    #: Family members belong to an owner's or tenant's household and leave with them.
+    primary = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='dependents',
+                                help_text='For family: the owner / tenant whose household they belong to')
+    lease_start = models.DateField(null=True, blank=True, help_text='Tenants: tenancy contract start')
+    lease_end = models.DateField(null=True, blank=True, help_text='Tenants: tenancy contract end')
+    lease_reminder_sent = models.DateField(null=True, blank=True, editable=False)
+    moved_in_at = models.DateField(null=True, blank=True)
+    moved_out_at = models.DateField(null=True, blank=True)
+    move_out_reason = models.CharField(max_length=255, blank=True)
 
     class Meta:
         ordering = ['-created_at']
         constraints = [models.UniqueConstraint(fields=['user', 'unit'], name='unique_membership')]
+
+    @property
+    def is_primary(self):
+        """Owner or tenant (heads a household), as opposed to a family member."""
+        return self.role in (self.Role.OWNER, self.Role.TENANT)
 
     def __str__(self):
         return f'{self.user} @ {self.unit} ({self.status})'

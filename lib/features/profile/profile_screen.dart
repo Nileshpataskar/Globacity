@@ -6,6 +6,7 @@ import '../../app/router.dart';
 import '../../core/config/app_config.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/utils/context_ext.dart';
+import '../../core/utils/formatters.dart';
 import '../../core/widgets/widgets.dart';
 import '../../data/guard.dart';
 import '../../data/manage.dart';
@@ -110,16 +111,26 @@ class ProfileScreen extends ConsumerWidget {
                       Text(property?.community ?? 'No approved unit yet', style: context.text.titleSmall),
                       Text(property == null ? 'Tap to see your requests' : '${property.shortLabel} · ${property.role.label} · ${property.currency}',
                           style: context.text.bodySmall),
+                      if (property != null && property.role == ResidentRole.tenant && property.leaseEnd != null)
+                        Text(property.tenancyEnded ? 'Tenancy ended' : 'Tenancy ends ${Fmt.date(property.leaseEnd!)}',
+                            style: context.text.bodySmall?.copyWith(
+                                color: property.tenancyEnded ? context.palette.danger : null)),
+                      if (property != null && property.role == ResidentRole.owner && !property.isResident)
+                        Text('You live elsewhere (rented out)', style: context.text.bodySmall),
                     ],
                   ),
                 ),
-                Text(propertyCount > 1 ? 'Switch' : 'Add', style: context.text.labelLarge?.copyWith(color: context.scheme.primary)),
+                Text(propertyCount > 1 ? 'Switch' : propertyCount == 1 ? 'Manage' : 'Add', style: context.text.labelLarge?.copyWith(color: context.scheme.primary)),
               ],
             ),
           ),
           TileGroup(
             title: 'My home',
             children: [
+              if (ref.watch(propertiesProvider).value?.any((p) => p.isApproved && p.isPrimary) ?? false)
+                MenuTile(icon: Icons.how_to_reg_outlined, title: 'People in my flat',
+                    subtitle: 'Who can use the app for your flat, join requests',
+                    onTap: () => context.push(Routes.myHousehold)),
               MenuTile(icon: Icons.family_restroom_rounded, title: 'Family members', onTap: () => context.push(Routes.household)),
               MenuTile(icon: Icons.directions_car_rounded, title: 'Vehicles', onTap: () => context.push('${Routes.household}?tab=1')),
               MenuTile(icon: Icons.cleaning_services_rounded, title: 'Daily help', onTap: () => context.push('${Routes.household}?tab=2')),

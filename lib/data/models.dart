@@ -107,6 +107,10 @@ class Property {
     required this.currency,
     required this.role,
     required this.status,
+    this.isResident = true,
+    this.leaseStart,
+    this.leaseEnd,
+    this.movedInAt,
   });
 
   factory Property.fromJson(Json j) {
@@ -123,6 +127,10 @@ class Property {
       currency: _str(c['currency']),
       role: _enum(ResidentRole.values, j['role'] as String?, ResidentRole.owner),
       status: _str(j['status']),
+      isResident: j['is_resident'] != false,
+      leaseStart: _dateOrNull(j['lease_start']),
+      leaseEnd: _dateOrNull(j['lease_end']),
+      movedInAt: _dateOrNull(j['moved_in_at']),
     );
   }
 
@@ -138,8 +146,87 @@ class Property {
   final ResidentRole role;
   final String status;
 
+  /// False for an owner who rented the flat out or lives elsewhere.
+  final bool isResident;
+
+  /// Tenants: tenancy contract dates (optional).
+  final DateTime? leaseStart;
+  final DateTime? leaseEnd;
+  final DateTime? movedInAt;
+
   bool get isApproved => status == 'approved';
+  bool get isPending => status == 'pending';
+  bool get isRejected => status == 'rejected';
   String get shortLabel => '$tower · $unit';
+
+  /// Owners and tenants can approve family requests for their flat.
+  bool get isPrimary => role != ResidentRole.family;
+
+  bool get tenancyEnded {
+    final end = leaseEnd;
+    if (end == null) return false;
+    final now = DateTime.now();
+    return end.isBefore(DateTime(now.year, now.month, now.day));
+  }
+}
+
+/// Someone else on one of my flats (owners / tenants), from /me/household/.
+class HouseholdMember {
+  const HouseholdMember({
+    required this.id,
+    required this.userId,
+    required this.name,
+    required this.phone,
+    required this.unitId,
+    required this.unitLabel,
+    required this.role,
+    required this.status,
+    required this.note,
+    required this.isResident,
+    required this.createdAt,
+    this.avatarUrl,
+    this.movedInAt,
+  });
+
+  factory HouseholdMember.fromJson(Json j) {
+    final u = j['user'] as Json? ?? const {};
+    final phone = _str(u['phone']);
+    return HouseholdMember(
+      id: _str(j['id']),
+      userId: _str(u['id']),
+      name: _str(u['full_name']).isEmpty ? phone : _str(u['full_name']),
+      phone: phone,
+      avatarUrl: _strOrNull(u['avatar']),
+      unitId: _str(j['unit']),
+      unitLabel: _str(j['unit_label']),
+      role: _enum(ResidentRole.values, j['role'] as String?, ResidentRole.family),
+      status: _str(j['status']),
+      note: _str(j['note']),
+      isResident: j['is_resident'] != false,
+      movedInAt: _dateOrNull(j['moved_in_at']),
+      createdAt: _date(j['created_at']),
+    );
+  }
+
+  /// Membership id.
+  final String id;
+  final String userId;
+  final String name;
+  final String phone;
+  final String? avatarUrl;
+  final String unitId;
+  final String unitLabel;
+  final ResidentRole role;
+
+  /// pending | approved
+  final String status;
+  final String note;
+  final bool isResident;
+  final DateTime? movedInAt;
+  final DateTime createdAt;
+
+  bool get isPending => status == 'pending';
+  bool get isFamily => role == ResidentRole.family;
 }
 
 /// Locale + branding of the selected unit, from /context/.
@@ -160,9 +247,12 @@ class AppContext {
     required this.visitorsWaiting,
     required this.unreadNotifications,
     required this.outstanding,
+    this.isResident = true,
+    this.leaseEnd,
   });
 
   factory AppContext.fromJson(Json j) {
+    final membership = j['membership'] as Json? ?? const {};
     final country = j['country'] as Json;
     final currency = country['currency'] as Json;
     final community = j['community'] as Json;
@@ -183,6 +273,8 @@ class AppContext {
       visitorsWaiting: (counts['visitors_waiting'] as num).toInt(),
       unreadNotifications: (counts['unread_notifications'] as num).toInt(),
       outstanding: _num(counts['outstanding_dues']),
+      isResident: membership['is_resident'] != false,
+      leaseEnd: _dateOrNull(membership['lease_end']),
     );
   }
 
@@ -203,6 +295,12 @@ class AppContext {
   final int visitorsWaiting;
   final int unreadNotifications;
   final double outstanding;
+
+  /// False when the selected flat is owned but rented out / lived in by someone else.
+  final bool isResident;
+
+  /// Tenants: when the tenancy contract ends.
+  final DateTime? leaseEnd;
 }
 
 class CountryOption {
@@ -1169,4 +1267,72 @@ class SearchResult {
   final String id;
   final String title;
   final String subtitle;
+}
+
+// ---------------------------------------------------------------------------
+// Move in / out
+// ---------------------------------------------------------------------------
+
+/// A move-in / move-out permit request, from /move-requests/.
+class MoveRequest {
+  const MoveRequest({
+    required this.id,
+    required this.isMoveOut,
+    required this.moveDate,
+    required this.status,
+    required this.reviewNote,
+    required this.unitLabel,
+    required this.createdAt,
+    this.duesAmount,
+    this.duesCurrency,
+  });
+
+  factory MoveRequest.fromJson(Json j) {
+    final dues = j['dues_outstanding'] as Json?;
+    return MoveRequest(
+      id: _str(j['id']),
+      isMoveOut: j['move_type'] == 'move_out',
+      moveDate: _date(j['move_date']),
+      status: _str(j['status']),
+      reviewNote: _str(j['review_note']),
+      unitLabel: _str(j['unit_label']),
+      createdAt: _date(j['created_at']),
+      duesAmount: dues == null ? null : _num(dues['amount']),
+      duesCurrency: dues == null ? null : _strOrNull(dues['currency']),
+    );
+  }
+
+  final String id;
+  final bool isMoveOut;
+  final DateTime moveDate;
+
+  /// pending | approved | rejected | completed | cancelled
+  final String status;
+  final String reviewNote;
+  final String unitLabel;
+  final DateTime createdAt;
+
+  /// Move-outs: unpaid amount on the flat (null = nothing due).
+  final double? duesAmount;
+  final String? duesCurrency;
+
+  bool get hasDues => (duesAmount ?? 0) > 0;
+  bool get isPending => status == 'pending';
+
+  String get statusLabel => switch (status) {
+        'pending' => 'Pending',
+        'approved' => 'Approved',
+        'rejected' => 'Declined',
+        'completed' => 'Completed',
+        'cancelled' => 'Cancelled',
+        _ => status,
+      };
+
+  Tone get tone => switch (status) {
+        'pending' => Tone.warning,
+        'approved' => Tone.info,
+        'completed' => Tone.success,
+        'rejected' => Tone.danger,
+        _ => Tone.neutral,
+      };
 }

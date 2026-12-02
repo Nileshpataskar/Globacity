@@ -60,7 +60,7 @@ docker compose exec web python manage.py bootstrap      # admin login (first tim
 docker compose exec web python manage.py seed_india     # optional Indian sample data
 docker compose exec web python manage.py seed_amal      # optional Dubai demo "Amal Community"
 
-# Admin dashboard on http://localhost:5173
+# Admin dashboard on http://localhost:5180
 cd admin && npm install && npm run dev
 
 # Phone apps on an emulator (real phone: adb reverse tcp:8000 tcp:8000, then API_URL=http://localhost:8000)

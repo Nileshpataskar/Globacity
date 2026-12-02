@@ -184,8 +184,14 @@ class Command(BaseCommand):
                     Membership.objects.create(user=user, unit=unit, role='tenant', note='Ejari attached, moving in next week')
                     continue  # pending approval for the dashboard demo
                 role = 'tenant' if i % 3 == 2 else 'owner'
-                Membership.objects.create(user=user, unit=unit, role=role, status='approved',
-                                          approved_at=self.at(days=-self.rng.randint(20, 400)), approved_by=manager)
+                since = today - timedelta(days=self.rng.randint(20, 400))
+                tenancy = {}
+                if role == 'tenant':
+                    # Yearly tenancy contracts; one per tower ends within the month to show renewal alerts.
+                    start = since if i != 2 or tower != towers[0] else today - timedelta(days=345)
+                    tenancy = dict(lease_start=start, lease_end=start + timedelta(days=365))
+                Membership.objects.create(user=user, unit=unit, role=role, status='approved', moved_in_at=since,
+                                          approved_at=self.at(days=-(today - since).days), approved_by=manager, **tenancy)
                 residents.append((user, unit))
                 surname = user.full_name.split(' ', 1)[-1]
                 if i % 2 == 0:

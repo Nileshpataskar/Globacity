@@ -123,7 +123,7 @@ export default function AuditLog() {
             Who did what, in which role, from which IP address and when. Entries can&apos;t be edited or deleted.
           </p>
         </div>
-        <button className="btn" onClick={load} title="Refresh"><RefreshCw size={15} /> Refresh</button>
+        <button className="icon-btn" onClick={load} title="Load the latest entries" aria-label="Load the latest entries"><RefreshCw size={16} /></button>
         {isPlatformAdmin && (
           <button className="btn" onClick={runVerify} disabled={verifying}>
             {verifying ? <><BtnSpinner /> Checking…</> : <><ShieldCheck size={15} /> Verify integrity</>}

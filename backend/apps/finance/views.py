@@ -18,6 +18,7 @@ from apps.core.scoping import ManageReadOnlyViewSet, ManageViewSet, UnitScopedMi
 from apps.notifications.models import Notification
 from apps.notifications.service import notify_unit
 
+
 from .gateways import GatewayNotConfigured, get_gateway
 from .models import ChargeType, Invoice, Payment, PaymentAllocation, quantize
 from .serializers import (
@@ -40,6 +41,11 @@ from .serializers import (
 from .services import build_invoice, complete_payment, new_payment_reference
 
 OPEN = [Invoice.Status.UNPAID, Invoice.Status.PARTIALLY_PAID]
+
+
+def notify_billing(*args, **kwargs):
+    """Bills and reminders go to every member of the flat, including owners who rent it out."""
+    return notify_unit(*args, residents_only=False, **kwargs)
 
 
 class ServiceUnavailable(APIException):
@@ -228,7 +234,7 @@ class ManageInvoiceViewSet(ManageViewSet):
                                 due_date=d['due_date'], period_label=d.get('period_label', ''),
                                 charge_type=d.get('charge_type'), taxable=d.get('taxable'), issued_by=request.user)
         invoice.save()
-        notify_unit(invoice.unit, 'New invoice', f'{invoice.title} · {invoice.currency_id} {invoice.total}',
+        notify_billing(invoice.unit, 'New invoice', f'{invoice.title} · {invoice.currency_id} {invoice.total}',
                     Notification.Category.PAYMENT, {'invoice_id': invoice.id}, pref='payment_reminders')
         return Response(InvoiceSerializer(invoice).data, status=status.HTTP_201_CREATED)
 
@@ -280,7 +286,7 @@ class ManageInvoiceViewSet(ManageViewSet):
             invoices.append(inv)
         Invoice.objects.bulk_create(invoices)
         for inv in invoices:
-            notify_unit(inv.unit, 'New invoice', f'{inv.title} · {inv.currency_id} {inv.total}',
+            notify_billing(inv.unit, 'New invoice', f'{inv.title} · {inv.currency_id} {inv.total}',
                         Notification.Category.PAYMENT, {'invoice_id': inv.id}, pref='payment_reminders')
         return Response({'created': len(invoices)})
 
@@ -387,6 +393,6 @@ class ManageDefaulterViewSet(ManageReadOnlyViewSet):
                 f"You have {r['overdue_invoices']} overdue invoice(s) totalling {r['currency']} {r['overdue_amount']}. "
                 'Please pay at the earliest to avoid service restrictions.'
             )
-            notify_unit(units[r['unit']], 'Payment reminder', body, Notification.Category.PAYMENT,
+            notify_billing(units[r['unit']], 'Payment reminder', body, Notification.Category.PAYMENT,
                         {'unit_id': r['unit']})
         return Response({'units_notified': len(rows)})

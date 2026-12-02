@@ -55,33 +55,116 @@ const NOTE = [{ key: 'note', label: 'Note to resident (optional)', type: 'multil
 export const R = {};
 
 // ---------------------------------------------------------------- Residents & property
+/** Whole days from today until a YYYY-MM-DD date (negative = in the past); null without a date. */
+F.daysUntil = (v) => {
+  if (!v) return null;
+  const d = new Date(String(v).slice(0, 10) + 'T00:00:00');
+  if (isNaN(d)) return null;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Math.round((d - today) / 86400000);
+};
+const days = (n) => `${n} ${n === 1 ? 'day' : 'days'}`;
+
+/** Badge for a tenancy end date: ended / ends in N days / until <date>. */
+export const leaseBadge = (j) => {
+  if (!j.lease_end) return null;
+  const n = F.daysUntil(j.lease_end);
+  if (j.status && j.status !== 'approved') return [`Until ${F.date(j.lease_end)}`, ''];
+  if (n < 0) return [`Ended ${F.date(j.lease_end)}`, 'danger'];
+  if (n === 0) return ['Ends today', 'danger'];
+  if (n <= 30) return [`Ends in ${days(n)}`, 'warning'];
+  return [`Until ${F.date(j.lease_end)}`, ''];
+};
+/** "Lives here" / "Lives elsewhere (rented out)". */
+export const residency = (j) => (j.is_resident ? 'Lives here' : j.role === 'owner' ? 'Lives elsewhere (rented out)' : 'Lives elsewhere');
+const ROLE_LABELS = { owner: 'Owner', tenant: 'Tenant', family: 'Family member' };
+export const roleLabel = (r) => ROLE_LABELS[r] || F.human(r);
+const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const LEASE_FIELDS = [
+  { key: 'lease_start', label: 'Tenancy starts', type: 'date' },
+  { key: 'lease_end', label: 'Tenancy ends', type: 'date', hint: 'You get a reminder 30 days before it ends.' },
+];
+
 R.residents = {
   title: 'Residents', path: '/manage/memberships/', icon: '👥',
   columns: [
     { label: 'Resident', value: F.userName, sub: (j) => j.user && j.user.phone },
-    { label: 'Flat', value: (j) => j.unit_label },
-    { label: 'Role', value: (j) => F.human(j.role) },
+    { label: 'Flat', value: (j) => j.unit_label, sub: (j) => j.role === 'family' && j.primary_name && `Family of ${j.primary_name}` },
+    { label: 'Role', value: (j) => roleLabel(j.role), sub: (j) => j.status === 'approved' && residency(j) },
+    { label: 'Tenancy', badge: leaseBadge },
     { label: 'Requested', value: (j) => F.date(j.created_at) },
     { label: 'Status', badge: F.status() },
   ],
   titleOf: F.userName,
-  details: (j) => [['Flat', j.unit_label], ['Role', F.human(j.role)], ['Phone', j.user && j.user.phone],
-    ['Requested', F.date(j.created_at)], ['Approved', F.date(j.approved_at)], ['Note', j.note]],
-  filters: [['Pending', { status: 'pending' }], ['Approved', { status: 'approved' }], ['Moved out', { status: 'moved_out' }],
-    ['Rejected', { status: 'rejected' }], ['All', {}]],
+  badges: (j) => [F.status()(j), [roleLabel(j.role), 'primary'], j.status === 'approved' && [residency(j), j.is_resident ? 'success' : 'info'],
+    leaseBadge(j)],
+  // Pending: what stands in the way of approving. Approved tenants: tenancy ending or ended.
+  notices: (j) => {
+    if (j.status === 'pending') return (j.conflicts || []).map((c) => [c.severity, c.message]);
+    const n = F.daysUntil(j.lease_end);
+    if (j.status !== 'approved' || j.role !== 'tenant' || n === null || n > 30) return [];
+    return [n < 0
+      ? ['danger', `This tenancy ended on ${F.date(j.lease_end)} but the tenant is still listed. Renew it with "Edit tenancy", or move them out.`]
+      : ['warning', `This tenancy ends ${n === 0 ? 'today' : `in ${days(n)}`} (${F.date(j.lease_end)}). Plan a renewal or a move-out.`]];
+  },
+  details: (j) => [['Flat', j.unit_label], ['Role', roleLabel(j.role)], ['Phone', j.user && j.user.phone],
+    ['Family of', j.role === 'family' ? j.primary_name : null],
+    ['Residency', j.status === 'approved' ? residency(j) : null],
+    ['Tenancy', j.lease_start || j.lease_end ? `${F.date(j.lease_start) || '?'} to ${F.date(j.lease_end) || 'open-ended'}` : null],
+    ['Moved in', F.date(j.moved_in_at)], ['Moved out', F.date(j.moved_out_at)], ['Move-out reason', j.move_out_reason],
+    ['Requested', F.date(j.created_at)], ['Approved', F.date(j.approved_at)], ['Note', j.note],
+    ['Unpaid on this flat', j.dues_outstanding ? F.money(j.dues_outstanding.amount, j.dues_outstanding.currency) : null]],
+  filters: [['Pending', { status: 'pending' }], ['Approved', { status: 'approved' }],
+    ['Tenants', { status: 'approved', role: 'tenant', ordering: 'lease_end' }],
+    // Ending within 30 days, or already ended while the tenant is still listed.
+    ['Leases ending', { status: 'approved', role: 'tenant', ordering: 'lease_end' }, (j) => j.lease_end && F.daysUntil(j.lease_end) <= 30],
+    ['Moved out', { status: 'moved_out' }], ['Rejected', { status: 'rejected' }], ['All', {}]],
   towerFilter: 'unit__tower', sendCommunity: false, canEdit: false, createLabel: 'Add resident',
+  createSuccess: 'Resident added and approved',
   empty: 'New sign-ups who request a flat appear here for approval.',
   fields: [
     { key: 'unit', label: 'Flat', type: 'ref', ref: '/manage/units/', refLabel: 'label', required: true },
-    { key: 'role', label: 'Role', type: 'choice', choices: ['owner', 'tenant', 'family'], required: true, initial: 'owner' },
+    { key: 'role', label: 'Role', type: 'choice', choices: ['owner', 'tenant', 'family'], required: true, initial: 'owner', labels: ROLE_LABELS },
     { key: 'user_phone', label: 'Mobile number', type: 'phone', required: true, hint: 'With country code, e.g. +919812345678. They log in with this number.' },
     { key: 'full_name', label: 'Full name' },
+    { key: 'lease_start', label: 'Tenancy starts (tenants only)', type: 'date' },
+    { key: 'lease_end', label: 'Tenancy ends (tenants only)', type: 'date' },
+    { key: 'replace', label: 'Replace the current owner / tenant', type: 'boolean',
+      hint: 'Turn on if the flat was sold or a new tenancy replaces the old one: the current owners (or tenants) and their family are moved out. Leave off to add this person alongside them.' },
     { key: 'note', label: 'Note' },
   ],
+  // Approving a pending request happens in the detail panel (it needs the co-owner / transfer choice).
   actions: [
-    { label: 'Approve', path: 'approve/', tone: 'success', visible: (j) => ['pending', 'rejected'].includes(j.status), success: 'Approved. The resident has been notified.' },
-    { label: 'Reject', path: 'reject/', tone: 'danger', visible: (j) => j.status === 'pending', confirm: 'Reject this request?' },
-    { label: 'Mark moved out', path: 'move-out/', tone: 'warning', visible: (j) => j.status === 'approved', confirm: 'Mark this resident as moved out? They lose access to the flat.' },
+    { label: 'Reject', path: 'reject/', tone: 'danger', visible: (j) => j.status === 'pending', confirm: 'Reject this request? They will be told it was declined.',
+      success: 'Request rejected' },
+    { label: 'Edit tenancy', path: '', method: 'patch', tone: '', visible: (j) => j.status === 'approved' && j.role === 'tenant',
+      fields: () => [...LEASE_FIELDS,
+        { key: 'is_resident', label: 'Lives in this flat', type: 'boolean', hint: 'Visitor calls go to the people who live here.' },
+        { key: 'note', label: 'Note' }],
+      success: 'Tenancy updated' },
+    { label: 'Edit residency', path: '', method: 'patch', tone: '', visible: (j) => j.status === 'approved' && j.role !== 'tenant',
+      fields: (j) => [
+        { key: 'is_resident', label: 'Lives in this flat', type: 'boolean',
+          hint: j.role === 'owner' ? 'Turn off if the flat is rented out and the owner lives elsewhere. Visitor calls go to the people who live here.'
+            : 'Visitor calls go to the people who live here.' },
+        { key: 'note', label: 'Note' }],
+      success: 'Saved' },
+    { label: 'Move out', path: 'move-out/', tone: 'warning', visible: (j) => j.status === 'approved',
+      intro: (j) => `${F.userName(j)} will lose access to ${j.unit_label}. Their history is kept.`,
+      fields: (j) => [
+        { key: 'date', label: 'Moved out on', type: 'date', initial: today(), required: true },
+        { key: 'reason', label: 'Reason (optional)', hint: 'e.g. Tenancy ended, Flat sold' },
+        ...(j.role === 'family' ? [] : [{ key: 'household', label: 'Also move out their family', type: 'boolean', initial: true,
+          hint: 'Family members who joined this household lose access too.' }]),
+      ],
+      success: (res, j) => {
+        const family = (res?.moved_out || []).filter((n) => n !== F.userName(j));
+        return `${F.userName(j)} moved out${family.length ? `, with their family: ${family.join(', ')}` : ''}.`;
+      } },
   ],
 };
 
@@ -130,10 +213,13 @@ R.units = {
     { label: 'Type', value: (j) => F.human(j.unit_type) },
     { label: 'Floor', value: (j) => F.s(j, 'floor') },
     { label: 'Size', value: (j) => F.join(j.bedrooms != null ? `${j.bedrooms} BR` : '', j.area_sqft != null ? `${j.area_sqft} sqft` : '') },
+    { label: 'Status', badge: (j) => UNIT_STATUS[j.status] || UNIT_STATUS.ready },
   ],
   titleOf: (j) => j.label,
   towerFilter: 'tower', sendCommunity: false, createLabel: 'Add one flat', quickAdd: true,
-  empty: 'Use "Quick add flats" to create all flats of a tower at once (floors × flats per floor).',
+  filters: [['All', {}], ['Ready', { status: 'ready' }], ['Under construction', { status: 'under_construction' }],
+    ['Not available', { status: 'unavailable' }]],
+  empty: 'Use "Design flats" to lay out a whole tower at once, like a seat map.',
   fields: [
     { key: 'tower', label: 'Tower', type: 'ref', ref: '/manage/towers/', required: true },
     { key: 'number', label: 'Flat number', required: true },
@@ -141,8 +227,13 @@ R.units = {
     { key: 'unit_type', label: 'Type', type: 'choice', choices: UNIT_TYPES, initial: 'apartment' },
     { key: 'bedrooms', label: 'Bedrooms', type: 'integer' },
     { key: 'area_sqft', label: 'Area (sq ft)', type: 'integer' },
+    { key: 'status', label: 'Status', type: 'choice', choices: ['ready', 'under_construction', 'unavailable'], initial: 'ready',
+      required: true, labels: { ready: 'Ready', under_construction: 'Under construction', unavailable: 'Not available' },
+      hint: 'Residents can only join flats that are ready.' },
   ],
 };
+
+const UNIT_STATUS = { ready: ['Ready', 'success'], under_construction: ['Under construction', 'warning'], unavailable: ['Not available', ''] };
 
 R.gates = {
   title: 'Gates', path: '/manage/gates/', icon: '🚧', communityOnly: true,
@@ -414,23 +505,47 @@ R.events = {
 };
 
 // ---------------------------------------------------------------- Requests & services
+const duesText = (j) => (j.dues_outstanding ? F.money(j.dues_outstanding.amount, j.dues_outstanding.currency) : '');
+/** Move-outs with unpaid dues: the API refuses until the admin confirms "anyway". */
+const OVERRIDE_DUES = (verb) => ({
+  code: 'dues_outstanding', body: { override_dues: true },
+  confirm: (e) => `${e.message}\n\n${verb} anyway?`,
+});
+
 R['move-requests'] = {
   title: 'Move in / out', path: '/manage/move-requests/', icon: '🚚',
   columns: [
     { label: 'Request', value: (j) => F.human(j.move_type), sub: (j) => j.moving_company },
-    { label: 'Flat', value: (j) => j.unit_label },
+    { label: 'Flat', value: (j) => j.unit_label, sub: (j) => j.requested_by },
     { label: 'Date', value: (j) => F.date(j.move_date) },
+    { label: 'Unpaid dues', badge: (j) => (j.move_type === 'move_out' && j.dues_outstanding ? [`${duesText(j)} unpaid`, 'danger'] : null) },
     { label: 'Status', badge: F.status() },
   ],
   titleOf: (j) => F.join(F.human(j.move_type), j.unit_label),
-  details: (j) => [['Flat', j.unit_label], ['Date', F.date(j.move_date)], ['Movers', j.moving_company], ['Service lift', j.service_lift ? 'Needed' : 'No'],
+  notices: (j) => (j.move_type !== 'move_out' || ['rejected', 'completed'].includes(j.status) ? [] : [
+    j.dues_outstanding
+      ? ['danger', `${j.unit_label} has ${duesText(j)} unpaid. Ask them to clear it before moving out, or approve anyway.`]
+      : ['success', 'No unpaid dues on this flat.'],
+    ['info', 'Marking a move-out as completed moves the resident and their family out of the flat. They lose access in the app; their history is kept.'],
+  ]),
+  details: (j) => [['Flat', j.unit_label], ['Requested by', j.requested_by], ['Date', F.date(j.move_date)], ['Movers', j.moving_company],
+    ['Service lift', j.service_lift ? 'Needed' : 'No'],
+    ['Unpaid dues', j.move_type === 'move_out' ? (duesText(j) || 'None') : null],
     ['Notes', j.notes], ['Review note', j.review_note], ['Documents', (j.documents || []).length]],
   filters: [['Pending', { status: 'pending' }], ['Approved', { status: 'approved' }], ['Completed', { status: 'completed' }], ['All', {}]],
   canCreate: false, canEdit: false, canDelete: false,
   actions: [
-    { label: 'Approve', path: 'approve/', tone: 'success', fields: NOTE, visible: (j) => j.status === 'pending' },
-    { label: 'Reject', path: 'reject/', tone: 'danger', fields: NOTE, visible: (j) => j.status === 'pending' },
-    { label: 'Mark completed', path: 'complete/', fields: NOTE, visible: (j) => j.status === 'approved' },
+    { label: 'Approve', path: 'approve/', tone: 'success', fields: NOTE, visible: (j) => j.status === 'pending', retryOn: OVERRIDE_DUES('Approve'),
+      success: 'Move request approved' },
+    { label: 'Reject', path: 'reject/', tone: 'danger', fields: NOTE, visible: (j) => j.status === 'pending', success: 'Move request rejected' },
+    { label: 'Mark completed', path: 'complete/', fields: NOTE, visible: (j) => j.status === 'approved',
+      retryOn: OVERRIDE_DUES('Complete the move-out'),
+      intro: (j) => (j.move_type === 'move_out'
+        ? 'This moves the resident and their family out of the flat. They lose access in the app; their history is kept.'
+        : 'The move-in date is saved as the date they moved in.'),
+      success: (res, j) => (j.move_type === 'move_out'
+        ? `Move-out completed.${res?.moved_out?.length ? ` Moved out of the flat: ${res.moved_out.join(', ')}.` : ''}`
+        : 'Move-in completed') },
   ],
 };
 
@@ -662,7 +777,7 @@ export const COMMUNITY_SETTINGS_FIELDS = [
 /* Sidebar: [group, [[route, label, resourceKey?]]] */
 export const NAV = [
   ['', [['overview', 'Overview']]],
-  ['Residents', [['r/residents', 'Approvals & residents', 'residents']]],
+  ['Residents', [['r/residents', 'Residents & approvals', 'residents']]],
   ['Property', [['r/towers', 'Towers', 'towers'], ['r/units', 'Flats', 'units'], ['r/gates', 'Gates', 'gates'], ['settings', 'Community settings']]],
   ['Finance', [['bulk-bill', 'Bill all flats'], ['r/invoices', 'Bills', 'invoices'], ['r/payments', 'Payments', 'payments'],
     ['r/defaulters', 'Defaulters', 'defaulters'], ['r/charge-types', 'Charge types', 'charge-types']]],

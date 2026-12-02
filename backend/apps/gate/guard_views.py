@@ -369,7 +369,7 @@ class GuardDirectoryView(APIView):
         ).select_related('tower').distinct()[:20]
         rows = []
         for u in units:
-            members = Membership.objects.filter(unit=u, status='approved').select_related('user')
+            members = Membership.objects.filter(unit=u, status='approved', is_resident=True).select_related('user')
             prefs = {s.user_id: s.privacy_prefs for s in UserSettings.objects.filter(user__in=[m.user for m in members])}
             rows.append({
                 'unit_id': u.pk, 'unit_label': u.label,

@@ -5,6 +5,8 @@
 * Expired sign-in codes, old notifications and ended device sessions are deleted.
 * Audit logs, invoices and payments are never removed here (legal record-keeping).
 
+Also sends tenancy reminders (30 days before a lease ends, and once after it ended).
+
 Run daily: ``python manage.py purge_expired_data`` or POST /api/v1/internal/retention/ with ``X-Job-Token``.
 """
 
@@ -25,7 +27,8 @@ def run_retention(dry_run=False):
     from apps.notifications.models import Notification
 
     now = timezone.now()
-    report = {'visitors_anonymised': 0, 'otp_codes_deleted': 0, 'notifications_deleted': 0, 'sessions_deleted': 0}
+    report = {'visitors_anonymised': 0, 'otp_codes_deleted': 0, 'notifications_deleted': 0, 'sessions_deleted': 0,
+              'lease_reminders_sent': 0}
     finished = ['exited', 'denied', 'left_at_gate', 'cancelled', 'expired']
     for c in Community.objects.only('id', 'settings'):
         days = (c.settings or {}).get('visitor_retention_days', DEFAULT_VISITOR_DAYS)
@@ -52,6 +55,9 @@ def run_retention(dry_run=False):
     report['notifications_deleted'] = notes.count()
     report['sessions_deleted'] = sessions.count()
     if not dry_run:
+        from apps.communities.occupancy import send_lease_reminders
+
+        report['lease_reminders_sent'] = send_lease_reminders()
         otp.delete()
         notes.delete()
         sessions.delete()

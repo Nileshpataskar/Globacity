@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Building2, ChevronsUpDown, LockKeyhole, LogOut, Menu } from 'lucide-react';
+import { Building2, ChevronDown, ChevronsUpDown, LockKeyhole, LogOut, Menu, Search, X } from 'lucide-react';
 import { api } from '../api.js';
 import { iconFor } from '../icons.js';
 import { NAV, R } from '../resources.js';
@@ -12,6 +12,10 @@ const COMMUNITY_ONLY_ROUTES = ['settings'];
 /** Pages that work without a selected community. */
 const ACCOUNT_ROUTES = ['/security', '/audit-log', '/admins'];
 
+const loadOpenGroups = () => {
+  try { return new Set(JSON.parse(localStorage.getItem('ga_nav_open') || '[]')); } catch { return new Set(); }
+};
+
 const initials = (name) => (name || '?').trim().split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
 
 export default function Layout() {
@@ -20,7 +24,15 @@ export default function Layout() {
   const mustSetUp2fa = twoFactor?.code === 'two_factor_setup_required';
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(0);
+  const [navQuery, setNavQuery] = useState('');
+  const [openGroups, setOpenGroups] = useState(loadOpenGroups);
   const location = useLocation();
+  const toggleGroup = (g) => setOpenGroups((prev) => {
+    const next = new Set(prev);
+    next.has(g) ? next.delete(g) : next.add(g);
+    try { localStorage.setItem('ga_nav_open', JSON.stringify([...next])); } catch { /* ignore */ }
+    return next;
+  });
 
   useEffect(() => setOpen(false), [location]);
 
@@ -46,27 +58,61 @@ export default function Layout() {
   return (
     <div className="layout">
       <nav className={`sidebar${open ? ' open' : ''}`}>
-        <div className="sidebar-brand"><Wordmark size={20} onDark /></div>
-        {NAV.map(([group, items]) => {
-          const shown = items.filter(([route, , key]) => visible(route, key));
-          if (!shown.length) return null;
-          return (
-            <div className="nav-group" key={group || 'main'}>
-              {group && <div className="nav-group-title">{group}</div>}
-              {shown.map(([route, label, key]) => {
-                const Icon = iconFor(key || route);
-                return (
-                  <NavLink key={route} to={`/${route}`} end={route === 'overview'}
-                    className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}>
-                    <Icon size={17} strokeWidth={2} />
-                    {label}
-                    {key === 'residents' && pending > 0 && <span className="badge">{pending}</span>}
-                  </NavLink>
-                );
-              })}
-            </div>
-          );
-        })}
+        <div className="sidebar-brand">
+          <Wordmark size={20} onDark />
+          <button className="sidebar-close" onClick={() => setOpen(false)} aria-label="Close menu"><X size={18} /></button>
+        </div>
+        <label className="nav-search">
+          <Search size={15} />
+          <input type="search" placeholder="Jump to…" value={navQuery} onChange={(e) => setNavQuery(e.target.value)} />
+        </label>
+        <div className="nav-scroll">
+          {NAV.map(([group, items]) => {
+            const q = navQuery.trim().toLowerCase();
+            const shown = items.filter(([route, label, key]) => visible(route, key) && (!q || label.toLowerCase().includes(q)
+              || (group || '').toLowerCase().includes(q)));
+            if (!shown.length) return null;
+            const holdsActive = shown.some(([route]) => location.pathname === `/${route}`);
+            const groupPending = shown.some(([, , key]) => key === 'residents') ? pending : 0;
+            const expanded = !group || !!q || holdsActive || openGroups.has(group);
+            return (
+              <div className={`nav-group${expanded ? ' open' : ''}`} key={group || 'main'}>
+                {group && (
+                  <button type="button" className="nav-group-title" onClick={() => toggleGroup(group)} aria-expanded={expanded}>
+                    <span>{group}</span>
+                    {!expanded && groupPending > 0 && <span className="dot-count">{groupPending}</span>}
+                    <ChevronDown size={14} className="chev" />
+                  </button>
+                )}
+                {expanded && (
+                  <div className="nav-items">
+                    {shown.map(([route, label, key]) => {
+                      const Icon = iconFor(key || route);
+                      return (
+                        <NavLink key={route} to={`/${route}`} end={route === 'overview'} title={label}
+                          className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}>
+                          <Icon size={16} strokeWidth={2} />
+                          <span className="nav-label">{label}</span>
+                          {key === 'residents' && pending > 0 && <span className="badge">{pending}</span>}
+                        </NavLink>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <div className="sidebar-foot">
+          <Link to="/security" className="foot-user" title="Account security">
+            <span className="avatar sm">{initials(userName)}</span>
+            <span className="foot-text">
+              <b>{userName}</b>
+              <small>{s.roleLabel}</small>
+            </span>
+          </Link>
+          <button className="foot-logout" onClick={s.logout} title="Log out" aria-label="Log out"><LogOut size={16} /></button>
+        </div>
       </nav>
       {open && <div className="overlay" style={{ zIndex: 25 }} onClick={() => setOpen(false)} />}
 

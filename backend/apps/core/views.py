@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.db.models import Q, Sum
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import permissions, serializers
@@ -66,7 +68,8 @@ class ContextView(UnitScopedMixin, APIView):
         open_dues = Invoice.objects.filter(unit=unit, status__in=['unpaid', 'partially_paid']).aggregate(
             total=Sum('total'), paid=Sum('paid_amount'))
         data = {
-            'membership': {'id': str(m.id), 'role': m.role, 'status': m.status},
+            'membership': {'id': str(m.id), 'role': m.role, 'status': m.status, 'is_resident': m.is_resident,
+                           'lease_end': m.lease_end.isoformat() if m.lease_end else None},
             'unit': {'id': str(unit.id), 'number': unit.number, 'floor': unit.floor, 'tower': unit.tower.name,
                      'tower_id': str(unit.tower_id), 'label': unit.label, 'unit_type': unit.unit_type},
             'community': {
@@ -249,6 +252,10 @@ class ManageSummaryView(APIView):
                 'pending_approvals': members.filter(status=Membership.Status.PENDING).count(),
                 'open_tickets': Ticket.objects.filter(unit__in=units).exclude(status__in=['resolved', 'closed']).count(),
                 'pending_move_requests': MoveRequest.objects.filter(unit__in=units, status='pending').count(),
+                # Tenancies ending within 30 days, and ones that already ended but the tenant is still listed.
+                'leases_ending': members.filter(status=approved, role='tenant', lease_end__gte=today,
+                                                lease_end__lte=today + timedelta(days=30)).count(),
+                'leases_ended': members.filter(status=approved, role='tenant', lease_end__lt=today).count(),
                 'active_sos': SOSAlert.objects.filter(unit__in=units, status__in=['active', 'acknowledged']).count(),
                 'open_incidents': Incident.objects.filter(community=community).exclude(status='resolved').count()
                 if whole else Incident.objects.filter(unit__in=units).exclude(status='resolved').count(),

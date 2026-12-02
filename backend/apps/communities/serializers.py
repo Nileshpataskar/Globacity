@@ -55,7 +55,30 @@ class TowerSerializer(serializers.ModelSerializer):
     class Meta:
         model = Tower
         fields = ['id', 'community', 'name', 'code', 'floors', 'units_count', 'approval_mode', 'maintenance_amount',
-                  'lifts', 'parking_slots', 'contact_name', 'contact_phone', 'created_at']
+                  'lifts', 'parking_slots', 'contact_name', 'contact_phone', 'layout', 'created_at']
+
+    CORE_KINDS = {'lift', 'stairs', 'duct', 'void'}
+
+    def validate_layout(self, value):
+        """Floor plan from the designer. Kept small and well-formed: up to 200 floors x 40 positions."""
+        if value in (None, {}):
+            return {}
+        floors = value.get('floors') if isinstance(value, dict) else None
+        if not isinstance(floors, list) or len(floors) > 200:
+            raise serializers.ValidationError('Expected {"floors": [...]} with at most 200 floors.')
+        clean = []
+        for f in floors:
+            if not isinstance(f, dict) or not isinstance(f.get('floor'), int) or not isinstance(f.get('cells'), list):
+                raise serializers.ValidationError('Each floor needs "floor" (number) and "cells" (list).')
+            cells = []
+            for c in f['cells'][:40]:
+                if isinstance(c, dict) and c.get('k') in self.CORE_KINDS:
+                    cells.append({'k': c['k']})
+                elif isinstance(c, dict) and isinstance(c.get('n'), str) and 0 < len(c['n']) <= 20:
+                    cells.append({'n': c['n']})
+            clean.append({'floor': f['floor'], 'cells': cells})
+        return {'floors': sorted(clean, key=lambda x: -x['floor'])}
+
 
 
 class TowerPublicSerializer(serializers.ModelSerializer):
@@ -68,6 +91,9 @@ class BulkUnitSerializer(serializers.Serializer):
     number = serializers.CharField(max_length=20)
     floor = serializers.IntegerField(required=False, allow_null=True)
     unit_type = serializers.ChoiceField(choices=Unit.Type.choices, required=False)
+    bedrooms = serializers.IntegerField(required=False, allow_null=True, min_value=0, max_value=20)
+    area_sqft = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=1_000_000)
+    status = serializers.ChoiceField(choices=Unit.Status.choices, required=False)
 
 
 class BulkUnitsSerializer(serializers.Serializer):
@@ -105,7 +131,7 @@ class UnitSerializer(serializers.ModelSerializer):
     class Meta:
         model = Unit
         fields = ['id', 'tower', 'tower_name', 'community', 'number', 'floor', 'unit_type', 'bedrooms', 'area_sqft',
-                  'label', 'created_at']
+                  'status', 'label', 'created_at']
 
 
 class UnitPublicSerializer(serializers.ModelSerializer):
@@ -141,17 +167,40 @@ class MembershipSerializer(serializers.ModelSerializer):
     """The caller's own unit memberships ("My properties")."""
 
     unit_detail = UnitSummarySerializer(source='unit', read_only=True)
+    lease_start = serializers.DateField(required=False, allow_null=True, help_text='Tenants: tenancy contract start')
+    lease_end = serializers.DateField(required=False, allow_null=True, help_text='Tenants: tenancy contract end')
 
     class Meta:
         model = Membership
-        fields = ['id', 'unit', 'unit_detail', 'role', 'status', 'note', 'approved_at', 'created_at']
-        read_only_fields = ['status', 'approved_at']
+        fields = ['id', 'unit', 'unit_detail', 'role', 'status', 'note', 'is_resident', 'lease_start', 'lease_end',
+                  'moved_in_at', 'approved_at', 'created_at']
+        read_only_fields = ['status', 'approved_at', 'is_resident', 'moved_in_at']
 
     def validate_unit(self, unit):
         user = self.context['request'].user
-        if Membership.objects.filter(user=user, unit=unit).exclude(status=Membership.Status.REJECTED).exists():
+        if Membership.objects.filter(user=user, unit=unit, status__in=['pending', 'approved']).exists():
             raise serializers.ValidationError('You already have a request or membership for this unit.')
+        if unit.status != Unit.Status.READY:
+            raise serializers.ValidationError(f'{unit.label} is {unit.get_status_display().lower()} and cannot be joined yet.')
         return unit
+
+    def validate(self, attrs):
+        if attrs.get('lease_start') and attrs.get('lease_end') and attrs['lease_end'] <= attrs['lease_start']:
+            raise serializers.ValidationError({'lease_end': 'Must be after the start date.'})
+        return attrs
+
+
+class HouseholdMemberSerializer(serializers.ModelSerializer):
+    """People of my flat (for owners / tenants): approve family requests, remove family members."""
+
+    user = UserMiniSerializer(read_only=True)
+    unit_label = serializers.CharField(source='unit.label', read_only=True)
+
+    class Meta:
+        model = Membership
+        fields = ['id', 'user', 'unit', 'unit_label', 'role', 'status', 'note', 'is_resident', 'moved_in_at',
+                  'created_at']
+        read_only_fields = fields
 
 
 class ManageMembershipSerializer(serializers.ModelSerializer):
@@ -159,12 +208,70 @@ class ManageMembershipSerializer(serializers.ModelSerializer):
     unit_label = serializers.CharField(source='unit.label', read_only=True)
     user_phone = serializers.CharField(write_only=True, required=False, help_text='Add a resident directly by phone')
     full_name = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    replace = serializers.BooleanField(write_only=True, required=False, default=False,
+                                       help_text='Adding directly: transfer ownership / end the current tenancy')
+    primary_name = serializers.SerializerMethodField()
+    conflicts = serializers.SerializerMethodField()
+    household = serializers.SerializerMethodField()
+    dues_outstanding = serializers.SerializerMethodField()
 
     class Meta:
         model = Membership
-        fields = ['id', 'user', 'unit', 'unit_label', 'role', 'status', 'note', 'approved_at', 'created_at',
-                  'user_phone', 'full_name']
-        read_only_fields = ['status', 'approved_at']
+        fields = ['id', 'user', 'unit', 'unit_label', 'role', 'status', 'note', 'is_resident', 'primary', 'primary_name',
+                  'lease_start', 'lease_end', 'moved_in_at', 'moved_out_at', 'move_out_reason', 'approved_at',
+                  'created_at', 'user_phone', 'full_name', 'replace', 'conflicts', 'household', 'dues_outstanding']
+        read_only_fields = ['status', 'approved_at', 'moved_in_at', 'moved_out_at', 'move_out_reason']
+
+    def get_primary_name(self, obj):
+        return (obj.primary.user.full_name or obj.primary.user.phone) if obj.primary_id else None
+
+    def get_conflicts(self, obj) -> list:
+        from .occupancy import conflicts
+
+        return conflicts(obj)
+
+    def get_household(self, obj) -> list:
+        """Who currently lives in / owns the flat (other than this person)."""
+        from .occupancy import current
+
+        return [{'id': str(m.id), 'name': m.user.full_name or m.user.phone, 'role': m.role, 'is_resident': m.is_resident,
+                 'lease_end': m.lease_end} for m in current(obj.unit).exclude(pk=obj.pk)]
+
+    def get_dues_outstanding(self, obj):
+        from .occupancy import outstanding_dues
+
+        amount, currency = outstanding_dues(obj.unit)
+        return {'amount': str(amount), 'currency': currency} if amount else None
+
+    def validate(self, attrs):
+        start = attrs.get('lease_start', getattr(self.instance, 'lease_start', None))
+        end = attrs.get('lease_end', getattr(self.instance, 'lease_end', None))
+        if start and end and end <= start:
+            raise serializers.ValidationError({'lease_end': 'Must be after the start date.'})
+        primary = attrs.get('primary')
+        unit = attrs.get('unit', getattr(self.instance, 'unit', None))
+        if primary and (primary.unit_id != getattr(unit, 'pk', None) or not primary.is_primary):
+            raise serializers.ValidationError({'primary': 'Pick an owner or tenant of the same flat.'})
+        return attrs
+
+
+class ApproveMembershipSerializer(serializers.Serializer):
+    replace = serializers.BooleanField(default=False, help_text='Owner: transfer ownership. Tenant: end current tenancy.')
+    lease_start = serializers.DateField(required=False, allow_null=True)
+    lease_end = serializers.DateField(required=False, allow_null=True)
+    moved_in_at = serializers.DateField(required=False, allow_null=True)
+    note = serializers.CharField(required=False, allow_blank=True, max_length=255)
+
+    def validate(self, attrs):
+        if attrs.get('lease_start') and attrs.get('lease_end') and attrs['lease_end'] <= attrs['lease_start']:
+            raise serializers.ValidationError({'lease_end': 'Must be after the start date.'})
+        return attrs
+
+
+class MoveOutSerializer(serializers.Serializer):
+    date = serializers.DateField(required=False, allow_null=True, help_text='Default: today')
+    reason = serializers.CharField(required=False, allow_blank=True, max_length=255)
+    household = serializers.BooleanField(default=True, help_text='Also move out their family members')
 
 
 class StaffMemberSerializer(serializers.ModelSerializer):

@@ -51,14 +51,16 @@ def notify(users, title, body='', category=Notification.Category.GENERAL, data=N
     return created
 
 
-def notify_unit(unit, title, body='', category=Notification.Category.GENERAL, data=None, pref=None, exclude=None):
-    """Notify every approved resident of a unit."""
+def notify_unit(unit, title, body='', category=Notification.Category.GENERAL, data=None, pref=None, exclude=None,
+                residents_only=True):
+    """Notify a unit's approved members. By default only people who live there (not owners who rent it out),
+    so visitor calls and gate alerts reach the household at home."""
     from apps.communities.models import Membership
 
-    users = [
-        m.user for m in Membership.objects.filter(unit=unit, status=Membership.Status.APPROVED).select_related('user')
-        if m.user != exclude
-    ]
+    members = Membership.objects.filter(unit=unit, status=Membership.Status.APPROVED).select_related('user')
+    if residents_only:
+        members = members.filter(is_resident=True)
+    users = [m.user for m in members if m.user != exclude]
     return notify(users, title, body, category, data, pref)
 
 

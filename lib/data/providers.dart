@@ -173,6 +173,12 @@ final currentPropertyProvider = FutureProvider<Property?>((ref) async {
   return approved.firstWhere((p) => p.id == selected, orElse: () => approved.first);
 });
 
+/// Other people on the flats I own or rent (pending family requests and current members).
+final myHouseholdProvider = FutureProvider<List<HouseholdMember>>((ref) async {
+  if (ref.watch(sessionProvider) == null) return [];
+  return ref.read(apiProvider).list('/me/household/', HouseholdMember.fromJson);
+});
+
 final unitIdProvider = FutureProvider<String>((ref) async {
   final p = await ref.watch(currentPropertyProvider.future);
   if (p == null) throw ApiException('Your unit is awaiting approval. Join or wait for management to approve.');
@@ -258,6 +264,7 @@ final eventsProvider = _unitList('/events/', CommunityEvent.fromJson);
 final forumProvider = _unitList('/forum/posts/', ForumPost.fromJson);
 final forumPostProvider = _unitDetail((id) => '/forum/posts/$id/', ForumPost.fromJson);
 final classifiedsProvider = _unitList('/classifieds/', Classified.fromJson);
+final moveRequestsProvider = _unitList('/move-requests/', MoveRequest.fromJson);
 final vendorsProvider = _unitList('/services/vendors/', ServiceVendor.fromJson);
 final residentsProvider = _unitList('/directory/residents/', Person.resident);
 final staffProvider = _unitList('/directory/staff/', Person.staff);

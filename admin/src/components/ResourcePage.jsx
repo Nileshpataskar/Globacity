@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { Building2, Pencil, Plus, RefreshCw, Search, Trash2, X, Zap } from 'lucide-react';
+import { Building2, Pencil, Plus, Search, Trash2, X, Zap } from 'lucide-react';
 import { api } from '../api.js';
 import { iconFor } from '../icons.js';
 import { R } from '../resources.js';
 import { Badge, Spinner, useSession, BtnSpinner } from '../session.jsx';
 import Form from './Form.jsx';
 import QuickAddFlats from './QuickAddFlats.jsx';
+import BuildingDesigner from './BuildingDesigner.jsx';
+import { MembershipPanel } from './Residents.jsx';
+
+/** Extra detail-drawer sections for some pages (shown between the details and the action buttons). */
+const PANELS = { residents: MembershipPanel };
 
 const itemUrl = (spec, item, suffix) => {
   const id = item[spec.idKey || 'id'];
@@ -68,7 +73,10 @@ function ResourceList({ spec }) {
         ...(tower && spec.towerFilter ? { [spec.towerFilter]: tower } : {}),
         ...(query ? { search: query } : {}),
       };
-      setItems(await api.listAll(spec.path, q));
+      const list = await api.listAll(spec.path, q);
+      // Optional third filter element: a check the API can't do (e.g. "lease ends within 30 days").
+      const keep = spec.filters?.[filterIdx]?.[2];
+      setItems(keep ? list.filter(keep) : list);
     } catch (e) {
       setError(e.message);
     }
@@ -114,7 +122,11 @@ function ResourceList({ spec }) {
     }
   };
 
-  const openPlan = (item, startIn, preset) => setDrawer({ mode: 'plan', item, startIn, preset });
+  const [designer, setDesigner] = useState(null); // { tower, preset }
+  // "Add flats" opens the full-screen building designer; "view" shows the existing building in the drawer.
+  const openPlan = (item, startIn, preset) => (startIn === 'plan'
+    ? (setDrawer(null), setDesigner({ tower: item || null, preset }))
+    : setDrawer({ mode: 'plan', item, startIn, preset }));
 
   return (
     <>
@@ -124,15 +136,17 @@ function ResourceList({ spec }) {
           <h1>{spec.title}{!writable && <span className="badge plain" style={{ marginLeft: 10, verticalAlign: 'middle' }}>Read-only</span>}</h1>
           {spec.empty && <p className="muted" style={{ margin: '2px 0 0' }}>{spec.empty}</p>}
         </div>
-        <button className="btn" onClick={load} title="Refresh"><RefreshCw size={15} /> Refresh</button>
         {quickAdd && (
           <>
             <button className="btn" onClick={() => openPlan(selectedTower, 'view')}><Building2 size={15} /> Building plan</button>
-            <button className="btn primary" onClick={() => openPlan(selectedTower, 'plan')}><Zap size={15} /> Quick add flats</button>
+            <button className="btn primary" onClick={() => openPlan(selectedTower, 'plan')}><Zap size={15} /> Design flats</button>
           </>
         )}
+        {spec.key === 'towers' && writable && (
+          <button className="btn primary" onClick={() => setDesigner({ tower: null })}><Building2 size={15} /> Design a building</button>
+        )}
         {canCreate && (
-          <button className={`btn ${spec.quickAdd ? '' : 'primary'}`} onClick={() => setDrawer({ mode: 'create' })}>
+          <button className={`btn ${spec.quickAdd || spec.key === 'towers' ? '' : 'primary'}`} onClick={() => setDrawer({ mode: 'create' })}>
             <Plus size={16} /> {spec.createLabel || 'Add'}
           </button>
         )}
@@ -247,6 +261,7 @@ function ResourceList({ spec }) {
         >
           {drawer.mode === 'plan' && (
             <QuickAddFlats tower={drawer.item} startIn={drawer.startIn} preset={drawer.preset}
+              onDesign={(t) => openPlan(t, 'plan')}
               onDone={() => { bumpSummary(); load(); }}
               onCancel={() => { load(); setDrawer(drawer.item && spec.key === 'towers' ? { mode: 'detail', item: drawer.item } : null); }} />
           )}
@@ -255,7 +270,7 @@ function ResourceList({ spec }) {
               onEdit={() => setDrawer({ mode: 'edit', item: drawer.item })}
               onAction={(action) => (action.custom
                 ? openPlan(drawer.item, action.custom === 'plan' ? 'view' : 'plan')
-                : setDrawer({ mode: 'action', item: drawer.item, action }))}
+                : setDrawer({ mode: 'action', item: drawer.item, action, fields: fieldsOf(action, drawer.item) }))}
               onDone={changed} />
           )}
           {(drawer.mode === 'create' || drawer.mode === 'edit') && (
@@ -285,7 +300,7 @@ function ResourceList({ spec }) {
                   openPlan(created, 'plan', { from: 1, to: created.floors, perFloor: extras._flats_per_floor, numbering: extras._numbering });
                   return;
                 }
-                let msg = 'Created';
+                let msg = spec.createSuccess || 'Created';
                 if (spec.key === 'platform-communities') {
                   // A new building complex: make it selectable at once and switch to it.
                   await reloadCommunities();
@@ -299,18 +314,24 @@ function ResourceList({ spec }) {
           )}
           {drawer.mode === 'action' && (
             <Form
-              fields={drawer.action.fields}
+              fields={drawer.fields}
               initial={drawer.item}
+              intro={drawer.action.intro ? drawer.action.intro(drawer.item) : undefined}
               submitLabel={drawer.action.label}
               onCancel={() => setDrawer({ mode: 'detail', item: drawer.item })}
               onSubmit={async (values) => {
-                await runAction(spec, drawer.item, drawer.action, values, community);
-                notify(drawer.action.success || `${drawer.action.label}: done`);
+                const res = await performAction(spec, drawer.item, drawer.action, values, community);
+                if (res === CANCELLED) return;
+                notify(successText(drawer.action, res, drawer.item));
                 changed();
               }}
             />
           )}
         </Drawer>
+      )}
+      {designer && (
+        <BuildingDesigner tower={designer.tower} preset={designer.preset} onClose={() => setDesigner(null)}
+          onDone={() => { setDesigner(null); bumpSummary(); load(); }} />
       )}
     </>
   );
@@ -323,19 +344,45 @@ async function runAction(spec, item, action, values, community) {
   return action.method === 'patch' ? api.patch(url, body) : api.post(url, body);
 }
 
+/** Action form fields: a list, or a function of the row (e.g. only tenants get lease dates). */
+const fieldsOf = (action, item) => (typeof action.fields === 'function' ? action.fields(item) : action.fields);
+const successText = (action, res, item) => (typeof action.success === 'function'
+  ? action.success(res, item) : action.success || `${action.label}: done`);
+const CANCELLED = Symbol('cancelled');
+
+/**
+ * Runs an action. With `retryOn: {code, confirm(err, item), body}`, a refusal with that code (e.g. unpaid dues)
+ * asks the admin to confirm and sends the request again with `body` added. Returns CANCELLED if they say no.
+ */
+async function performAction(spec, item, action, values, community) {
+  try {
+    return await runAction(spec, item, action, values, community);
+  } catch (e) {
+    const r = action.retryOn;
+    const codes = [e.code, ...[].concat(e.data?.code ?? [])];
+    if (!r || !codes.includes(r.code)) throw e;
+    if (!window.confirm(r.confirm(e, item))) return CANCELLED;
+    return runAction(spec, item, action, { ...values, ...r.body }, community);
+  }
+}
+
 function Detail({ spec, item, canEdit, canDelete, canAct, onEdit, onAction, onDone }) {
   const { notify, community } = useSession();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const details = spec.details ? spec.details(item) : spec.columns.filter((c) => c.label && c.value).map((c) => [c.label, c.value(item)]);
   const actions = canAct ? (spec.actions || []).filter((a) => !a.visible || a.visible(item)) : [];
+  const badges = spec.badges ? spec.badges(item).filter((b) => b && b[0]) : [];
+  const notices = spec.notices ? spec.notices(item) : [];
+  const Panel = PANELS[spec.key];
 
   const run = async (fn, success, label = true) => {
     setBusy(label);
     setError(null);
     try {
-      await fn();
-      notify(success);
+      const res = await fn();
+      if (res === CANCELLED) { setBusy(false); return; }
+      notify(typeof success === 'function' ? success(res) : success);
       onDone();
     } catch (e) {
       setError(e.message);
@@ -346,6 +393,10 @@ function Detail({ spec, item, canEdit, canDelete, canAct, onEdit, onAction, onDo
   return (
     <>
       {error && <div className="error-box">{error}</div>}
+      {badges.length > 0 && (
+        <div className="row" style={{ marginBottom: 14 }}>{badges.map((b) => <Badge key={b[0]} value={b} />)}</div>
+      )}
+      {notices.map(([tone, text]) => <div key={text} className={`notice ${tone || 'info'}`}>{text}</div>)}
       <dl className="details">
         {details.filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== '').map(([k, v]) => (
           <div key={k} style={{ display: 'contents' }}>
@@ -354,13 +405,14 @@ function Detail({ spec, item, canEdit, canDelete, canAct, onEdit, onAction, onDo
           </div>
         ))}
       </dl>
+      {Panel && <Panel item={item} canAct={canAct} onDone={onDone} />}
       <div className="actions">
         {actions.map((a) => (
           <button key={a.label} className={`btn ${a.tone || 'primary'}`} disabled={busy}
             onClick={() => {
               if (a.fields || a.custom) return onAction(a);
               if (a.confirm && !window.confirm(a.confirm)) return undefined;
-              return run(() => runAction(spec, item, a, {}, community), a.success || `${a.label}: done`, a.label);
+              return run(() => performAction(spec, item, a, {}, community), (res) => successText(a, res, item), a.label);
             }}>
             {busy === a.label && <BtnSpinner />}
             {a.custom === 'plan' && <Building2 size={15} />}{a.custom === 'quickFlats' && <Zap size={15} />}{a.label}

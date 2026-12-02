@@ -5,6 +5,7 @@ import { F } from '../resources.js';
 import { Spinner, useSession, BtnSpinner } from '../session.jsx';
 
 const pad2 = (n) => String(n).padStart(2, '0');
+const CORE_LABEL = { lift: 'Lift', stairs: 'Stairs', duct: 'Duct', void: '' };
 
 /** Numbering styles. `make(floor, index, code)` builds a flat number. */
 export const NUMBERING = [
@@ -35,7 +36,7 @@ const buildPlan = (from, to, perFloor, style, code) => {
  * - "view": existing flats by floor, coloured by occupancy; select flats to delete.
  * - "plan": preview of flats to create (floors × flats per floor); remove / add flats and floors, then create.
  */
-export default function QuickAddFlats({ tower: fixedTower, preset, startIn = 'plan', onDone, onCancel }) {
+export default function QuickAddFlats({ tower: fixedTower, preset, startIn = 'plan', onDone, onCancel, onDesign }) {
   const { community, notify } = useSession();
   const [towers, setTowers] = useState(fixedTower ? [fixedTower] : null);
   const [towerId, setTowerId] = useState(fixedTower?.id || '');
@@ -92,11 +93,11 @@ export default function QuickAddFlats({ tower: fixedTower, preset, startIn = 'pl
       )}
       <div className="tabs" style={{ marginBottom: 18 }}>
         <button className={mode === 'view' ? 'active' : ''} onClick={() => setMode('view')}><Building2 size={15} /> Building plan</button>
-        <button className={mode === 'plan' ? 'active' : ''} onClick={() => setMode('plan')}><Plus size={15} /> Add flats</button>
+        <button className={mode === 'plan' ? 'active' : ''} onClick={() => (onDesign ? onDesign(tower) : setMode('plan'))}><Plus size={15} /> Add flats</button>
       </div>
       {!tower || existing === null ? <Spinner /> : mode === 'view' ? (
         <ExistingPlan tower={tower} units={existing} occupancy={occupancy} notify={notify}
-          onChanged={loadExisting} onAdd={() => setMode('plan')} />
+          onChanged={loadExisting} onAdd={() => (onDesign ? onDesign(tower) : setMode('plan'))} />
       ) : (
         <PlanEditor key={tower.id} tower={tower} preset={preset} existing={existing} notify={notify}
           onCreated={(res) => { loadExisting(); setMode('view'); onDone?.(res, false); }}
@@ -117,9 +118,18 @@ function ExistingPlan({ tower, units, occupancy, notify, onChanged, onAdd }) {
       if (!byFloor.has(f)) byFloor.set(f, []);
       byFloor.get(f).push(u);
     }
-    return [...byFloor.entries()].sort((a, b) => b[0] - a[0])
-      .map(([floor, list]) => ({ floor, flats: list.sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true })) }));
-  }, [units]);
+    // The designer's saved floor plan puts flats, lifts and stairs in their real positions.
+    const plan = new Map((tower.layout?.floors || []).map((f) => [f.floor, f.cells]));
+    return [...new Set([...byFloor.keys(), ...plan.keys()])].sort((a, b) => b - a).map((floor) => {
+      const list = (byFloor.get(floor) || []).sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true }));
+      const cells = plan.get(floor);
+      if (!cells) return { floor, flats: list };
+      const byNumber = new Map(list.map((u) => [u.number, u]));
+      const placed = cells.map((c) => (c.k ? { core: c.k } : byNumber.get(c.n))).filter(Boolean);
+      const used = new Set(placed.filter((x) => x.id).map((x) => x.id));
+      return { floor, flats: [...placed, ...list.filter((u) => !used.has(u.id))] };
+    }).filter((f) => f.flats.some((x) => x.id));
+  }, [units, tower.layout]);
 
   if (!units.length) {
     return (
@@ -164,6 +174,7 @@ function ExistingPlan({ tower, units, occupancy, notify, onChanged, onAdd }) {
         <span><i className="sw occupied" /> Occupied {counts.occupied}</span>
         <span><i className="sw pending" /> Pending {counts.pending}</span>
         <span><i className="sw vacant" /> Vacant {counts.total - counts.occupied - counts.pending}</span>
+        {units.some((u) => u.status === 'under_construction') && <span><i className="sw uc" /> Under construction</span>}
         <span className="muted">Click flats to select them</span>
       </div>
       <div className="building">
@@ -172,13 +183,16 @@ function ExistingPlan({ tower, units, occupancy, notify, onChanged, onAdd }) {
           <div className="floor" key={floor}>
             <div className="floor-no">{floor === 0 ? 'G' : floor}</div>
             <div className="flats">
-              {flats.map((u) => (
-                <button key={u.id} type="button" title={`${u.number} · ${occupancy[u.id] || 'vacant'}`}
-                  className={`flat ${occupancy[u.id] === 'approved' ? 'occupied' : occupancy[u.id] || 'vacant'}${selected.has(u.id) ? ' selected' : ''}`}
+              {flats.map((u, i) => (u.core ? (
+                <span key={`core-${i}`} className={`flat core k-${u.core}`} title={CORE_LABEL[u.core]}>{CORE_LABEL[u.core]}</span>
+              ) : (
+                <button key={u.id} type="button"
+                  title={`${u.number} · ${u.status === 'under_construction' ? 'under construction' : u.status === 'unavailable' ? 'not available' : occupancy[u.id] || 'vacant'}`}
+                  className={`flat ${occupancy[u.id] === 'approved' ? 'occupied' : occupancy[u.id] || 'vacant'}${u.status && u.status !== 'ready' ? ` st-${u.status}` : ''}${selected.has(u.id) ? ' selected' : ''}`}
                   onClick={() => toggle(u.id)}>
                   {selected.has(u.id) && <Check size={12} />}{u.number}
                 </button>
-              ))}
+              )))}
             </div>
           </div>
         ))}

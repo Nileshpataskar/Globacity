@@ -249,3 +249,16 @@ class AdminAccessTests(Base):
         self.client.credentials()
         self.login_password(MANAGER, 'Manager@12345')  # community admin, not platform admin
         self.get('/platform/admins/', expect=403)
+
+
+class UnitStatusTests(Base):
+    def test_residents_cannot_join_flats_under_construction(self):
+        unit = self.dubai_unit.tower.units.exclude(memberships__isnull=False).first()
+        unit.status = 'under_construction'
+        unit.save()
+        user = User.objects.create_user('+971500000044', full_name='New Buyer')
+        self.login_otp(user.phone)
+        listed = self.get(f'/communities/{self.palm.pk}/units/', tower=str(unit.tower_id))
+        self.assertNotIn(str(unit.pk), [str(u['id']) for u in listed])
+        r = self.post('/me/units/', {'unit': str(unit.pk), 'role': 'owner'}, expect=400)
+        self.assertIn('under construction', str(r).lower())

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ArrowLeft, ArrowRight, Building2, KeyRound, LockKeyhole, ReceiptText, ShieldCheck, Smartphone, Users } from 'lucide-react';
 import { api, tokens } from '../api.js';
 import { useSession, BtnSpinner } from '../session.jsx';
-import { BrandMark, Wordmark } from './Brand.jsx';
+import { Wordmark } from './Brand.jsx';
 
 /** Password login (e.g. "admin") or one-time code to the phone (tower admins, managers). */
 export default function Login() {
@@ -38,6 +38,8 @@ export default function Login() {
       return;
     }
     tokens.save(res.access, res.refresh);
+    // Always start on the Overview after signing in, whatever page the address bar pointed to.
+    window.location.hash = '#/overview';
     await reload();
   };
 
@@ -91,7 +93,6 @@ export default function Login() {
         <span className="blob b2" />
         <div style={{ position: 'relative' }}><Wordmark size={22} onDark /></div>
         <div className="hero-body">
-          <BrandMark size={84} className="hero-mark" />
           <h1>Run your community<br />from one place.</h1>
           <p>Approvals, towers, bills, help desk and security for every building you manage.</p>
           <div className="hero-points stagger">

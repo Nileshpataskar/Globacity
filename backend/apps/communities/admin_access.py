@@ -124,7 +124,9 @@ class PlatformAdminViewSet(viewsets.ModelViewSet):
             qs = qs.filter(Q(full_name__icontains=term) | Q(phone__icontains=term) | Q(email__icontains=term))
         community = self.request.query_params.get('community')
         if community:
-            qs = qs.filter(staff_roles__community_id=community, staff_roles__role__in=ADMIN_ROLES)
+            # Platform admins manage every community, so they are listed too.
+            granted = StaffMember.objects.filter(community_id=community, role__in=ADMIN_ROLES).values('user_id')
+            qs = qs.filter(Q(is_staff=True) | Q(pk__in=granted))
         return qs
 
     def _reload(self, user):

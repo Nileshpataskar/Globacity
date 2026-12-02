@@ -239,12 +239,21 @@ class MoveRequestSerializer(serializers.ModelSerializer):
     documents = MoveDocumentSerializer(many=True, read_only=True)
     unit_label = serializers.CharField(source='unit.label', read_only=True)
     requested_by = serializers.CharField(source='user.full_name', read_only=True)
+    dues_outstanding = serializers.SerializerMethodField(help_text='Unpaid amount on the flat (checked before move-out)')
 
     class Meta:
         model = MoveRequest
         fields = ['id', 'move_type', 'move_date', 'moving_company', 'service_lift', 'notes', 'status', 'review_note',
-                  'unit', 'unit_label', 'requested_by', 'documents', 'created_at']
+                  'unit', 'unit_label', 'requested_by', 'dues_outstanding', 'documents', 'created_at']
         read_only_fields = ['status', 'review_note', 'unit']
+
+    def get_dues_outstanding(self, obj):
+        if obj.move_type != MoveRequest.Type.MOVE_OUT:
+            return None
+        from apps.communities.occupancy import outstanding_dues
+
+        amount, currency = outstanding_dues(obj.unit)
+        return {'amount': str(amount), 'currency': currency} if amount else None
 
     def validate_move_date(self, value):
         if self.instance is None and value < timezone.localdate():
@@ -254,3 +263,5 @@ class MoveRequestSerializer(serializers.ModelSerializer):
 
 class ReviewNoteSerializer(serializers.Serializer):
     note = serializers.CharField(required=False, allow_blank=True)
+    override_dues = serializers.BooleanField(required=False, default=False,
+                                             help_text='Move-out: approve even though the flat has unpaid dues')

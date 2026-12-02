@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { KeyRound, Pencil, Plus, RefreshCw, Search, ShieldCheck, Trash2, UserCog, X } from 'lucide-react';
+import { KeyRound, Pencil, Plus, Search, ShieldCheck, Trash2, UserCog, X } from 'lucide-react';
 import { api } from '../api.js';
 import { F } from '../resources.js';
 import { BtnSpinner, ROLE_LABELS, Spinner, useSession } from '../session.jsx';
@@ -18,11 +18,13 @@ const scopeText = (g) => (g.tower_names?.length ? g.tower_names.join(', ') : 'Wh
 
 /** Platform admins: create admins and choose exactly which communities / towers each one manages. */
 export default function Admins() {
-  const { notify, user: me } = useSession();
+  const { notify, user: me, community } = useSession();
   const [items, setItems] = useState(null);
   const [error, setError] = useState(null);
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
+  const [allCommunities, setAllCommunities] = useState(false);
+  const scopeId = allCommunities ? null : community?.id;
   const [drawer, setDrawer] = useState(null); // { mode: 'create' } | { mode: 'edit', item }
 
   useEffect(() => {
@@ -33,11 +35,12 @@ export default function Admins() {
   const load = useCallback(async () => {
     setError(null);
     try {
-      setItems(await api.listAll('/platform/admins/', query ? { search: query } : {}));
+      const params = { ...(query ? { search: query } : {}), ...(scopeId ? { community: scopeId } : {}) };
+      setItems(await api.listAll('/platform/admins/', params));
     } catch (e) {
       setError(e.message);
     }
-  }, [query]);
+  }, [query, scopeId]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -51,7 +54,6 @@ export default function Admins() {
             Create admins and choose what each one manages: one or more communities, or only some towers.
           </p>
         </div>
-        <button className="btn" onClick={load} title="Refresh"><RefreshCw size={15} /> Refresh</button>
         <button className="btn primary" onClick={() => setDrawer({ mode: 'create' })}><Plus size={16} /> Add admin</button>
       </div>
 
@@ -59,6 +61,14 @@ export default function Admins() {
         <div className="search-box">
           <Search size={16} />
           <input type="search" placeholder="Search by name, phone or email…" value={search} onChange={(e) => setSearch(e.target.value)} />
+        </div>
+        <div className="chips">
+          <button type="button" className={`chip-btn${allCommunities ? '' : ' active'}`} onClick={() => setAllCommunities(false)}>
+            {community?.name || 'This community'}
+          </button>
+          <button type="button" className={`chip-btn${allCommunities ? ' active' : ''}`} onClick={() => setAllCommunities(true)}>
+            All communities
+          </button>
         </div>
       </div>
 
@@ -68,7 +78,7 @@ export default function Admins() {
         {!error && items?.length === 0 && (
           <div className="empty">
             <div className="empty-ic"><UserCog size={28} /></div>
-            <h3>No admins yet</h3>
+            <h3>{query ? 'No admins match your search' : scopeId ? `No admins for ${community?.name} yet` : 'No admins yet'}</h3>
             <button className="btn primary" style={{ marginTop: 10 }} onClick={() => setDrawer({ mode: 'create' })}><Plus size={15} /> Add admin</button>
           </div>
         )}

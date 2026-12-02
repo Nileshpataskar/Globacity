@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Copy, LockKeyhole, LogOut, MonitorSmartphone, RefreshCw, ShieldCheck, ShieldOff } from 'lucide-react';
+import { Copy, LockKeyhole, LogOut, MonitorSmartphone, ShieldCheck, ShieldOff } from 'lucide-react';
 import { api, tokens } from '../api.js';
 import { F } from '../resources.js';
 import { Spinner, useSession, BtnSpinner } from '../session.jsx';
@@ -20,7 +20,7 @@ export default function Security() {
           <p className="muted" style={{ margin: '2px 0 0' }}>Protect your admin account and see where you are signed in.</p>
         </div>
       </div>
-      <div className="grid" style={{ maxWidth: 820 }}>
+      <div className="grid pair">
         <TwoFactorCard />
         <SessionsCard />
       </div>
@@ -208,7 +208,6 @@ function SessionsCard() {
       <div className="row card-pad" style={{ paddingBottom: 12 }}>
         <MonitorSmartphone size={18} style={{ color: 'var(--primary)' }} />
         <h2 style={{ flex: 1 }}>Signed-in devices</h2>
-        <button className="btn sm" onClick={load} title="Refresh"><RefreshCw size={14} /></button>
         {others.length > 0 && (
           <button className="btn danger sm" disabled={!!busy}
             onClick={() => window.confirm('Sign out every other device? They will need to sign in again.')

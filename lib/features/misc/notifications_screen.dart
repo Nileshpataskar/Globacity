@@ -27,6 +27,9 @@ class NotificationsScreen extends ConsumerWidget {
       {'visitor_id': _} => Routes.visitors,
       {'event_id': _} => Routes.events,
       {'poll_id': _} => Routes.polls,
+      // Someone asked to join my flat: approve or decline family in "People in my flat".
+      {'action': 'review_family' || 'join_request'} => Routes.myHousehold,
+      {'membership_id': _} when n.title.contains('asked to join') => Routes.myHousehold,
       _ => null,
     };
     if (route == null) return;

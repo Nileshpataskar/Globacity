@@ -23,6 +23,7 @@ import '../features/helpdesk/helpdesk_screens.dart';
 import '../features/home/home_screen.dart';
 import '../features/household/helper_detail_screen.dart';
 import '../features/household/household_screen.dart';
+import '../features/household/my_household_screen.dart';
 import '../features/misc/chat_screen.dart';
 import '../features/misc/notifications_screen.dart';
 import '../features/misc/search_screen.dart';
@@ -79,6 +80,7 @@ class Routes {
   static String pass(String id) => '/pass/$id';
   static String approval(String id) => '/approval/$id';
   static const household = '/household';
+  static const myHousehold = '/my-household';
   static String helper(String id) => '/helper/$id';
   static String pay(List<String> dueIds) => '/pay?ids=${dueIds.join(',')}';
   static const notices = '/notices';
@@ -211,6 +213,7 @@ final appRouter = GoRouter(
     _page('/pass/:id', (s) => PassScreen(visitorId: s.pathParameters['id']!)),
     _page('/approval/:id', (s) => ApprovalScreen(visitorId: s.pathParameters['id']!)),
     _page(Routes.household, (s) => HouseholdScreen(initialTab: int.tryParse(s.uri.queryParameters['tab'] ?? '') ?? 0)),
+    _page(Routes.myHousehold, (_) => const MyHouseholdScreen()),
     _page('/helper/:id', (s) => HelperDetailScreen(helperId: s.pathParameters['id']!)),
     _page('/pay', (s) => PayScreen(dueIds: (s.uri.queryParameters['ids'] ?? '').split(',').where((e) => e.isNotEmpty).toList())),
     _page(Routes.notices, (_) => const NoticesScreen(), routes: [

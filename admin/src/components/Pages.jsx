@@ -16,7 +16,7 @@ export function BulkBill() {
           Creates one bill per flat. Tax (GST / VAT) uses your country&apos;s rate. Residents are notified and can pay in the app.
         </p>
       </div></div>
-      <div className="card card-pad fade-up" style={{ maxWidth: 680 }}>
+      <div className="card card-pad fade-up form-card">
         <Form
           fields={BULK_BILL_FIELDS}
           submitLabel="Create bills"
@@ -41,7 +41,7 @@ export function CommunitySettings() {
         <h1>Community settings</h1>
         <p className="muted" style={{ margin: '4px 0 0' }}>{community.name}</p>
       </div></div>
-      <div className="card card-pad fade-up" style={{ maxWidth: 680 }}>
+      <div className="card card-pad fade-up form-card">
         <Form
           key={community.id}
           fields={COMMUNITY_SETTINGS_FIELDS}

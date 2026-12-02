@@ -16,6 +16,7 @@ router.register('manage/staff', views.ManageStaffViewSet, basename='manage-staff
 router.register('manage/emergency-contacts', views.ManageEmergencyContactViewSet, basename='manage-emergency-contact')
 router.register('communities', views.CommunityBrowseViewSet, basename='community')
 router.register('me/units', views.MyUnitsViewSet, basename='my-unit')
+router.register('me/household', views.HouseholdViewSet, basename='my-household')
 router.register('emergency-contacts', views.EmergencyContactsViewSet, basename='emergency-contact')
 
 urlpatterns = [

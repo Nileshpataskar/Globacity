@@ -64,7 +64,7 @@ def complete_payment(payment, success, gateway_reference='', raw=None):
         apply_payment_to_invoices(payment)
         transaction.on_commit(lambda: notify_unit(
             payment.unit, 'Payment received', f'{payment.currency_id} {payment.amount} · {payment.reference}',
-            Notification.Category.PAYMENT, {'payment_id': payment.id}, pref='payment_reminders',
+            Notification.Category.PAYMENT, {'payment_id': payment.id}, pref='payment_reminders', residents_only=False,
         ))
     else:
         payment.status = Payment.Status.FAILED

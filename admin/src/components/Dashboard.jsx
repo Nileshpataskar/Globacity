@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  AlertTriangle, ArrowRight, Building2, CheckCircle2, DoorOpen, Footprints, LayoutDashboard, Megaphone,
+  AlertTriangle, ArrowRight, Building2, CalendarClock, CalendarX, CheckCircle2, DoorOpen, Footprints, LayoutDashboard, Megaphone,
   ReceiptText, ShieldAlert, Siren, Truck, UserCheck, UserCog, Users, Wallet, Wrench,
 } from 'lucide-react';
 import { api } from '../api.js';
 import { F } from '../resources.js';
 import { BrandLoader, useSession } from '../session.jsx';
 
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
 
 export default function Dashboard() {
   const { community, summaryVersion, isTowerAdmin, user, canWrite } = useSession();
@@ -36,6 +36,9 @@ export default function Dashboard() {
   const alerts = [
     c.active_sos > 0 && ['danger', Siren, plural(c.active_sos, 'active SOS alert'), '/r/sos'],
     c.pending_approvals > 0 && ['warning', UserCheck, `${plural(c.pending_approvals, 'resident')} waiting for approval`, '/r/residents'],
+    // Residents page filter 3 = "Leases ending" (ending within 30 days, or ended with the tenant still listed).
+    c.leases_ended > 0 && ['danger', CalendarX, `${plural(c.leases_ended, 'tenancy has', 'tenancies have')} ended but the tenant is still listed`, '/r/residents?f=3'],
+    c.leases_ending > 0 && ['warning', CalendarClock, `${plural(c.leases_ending, 'tenancy ends', 'tenancies end')} within 30 days`, '/r/residents?f=3'],
     c.pending_move_requests > 0 && ['warning', Truck, `${plural(c.pending_move_requests, 'move request')} to review`, '/r/move-requests'],
     c.open_incidents > 0 && ['danger', ShieldAlert, plural(c.open_incidents, 'open incident'), '/r/incidents'],
   ].filter(Boolean);

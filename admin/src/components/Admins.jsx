@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { KeyRound, Pencil, Plus, Search, ShieldCheck, Trash2, UserCog, X } from 'lucide-react';
 import { api } from '../api.js';
 import { F } from '../resources.js';
-import { BtnSpinner, ROLE_LABELS, Spinner, useSession } from '../session.jsx';
+import { BtnSpinner, ROLE_LABELS, useSession } from '../session.jsx';
+import DataTable from './DataTable.jsx';
 import { Drawer } from './ResourcePage.jsx';
 
 /** Dashboard roles a platform admin can grant, with what each one may do. */
@@ -13,6 +14,11 @@ const ROLES = [
   ['auditor', 'Read-only, including the audit log'],
   ['committee', 'Board / committee member: read-only'],
 ];
+
+const accessText = (a) => (a.is_platform_admin ? 'Platform admin' : a.access.map((g) => g.community_name).join(', '));
+
+/** How someone can sign in. A phone code always works; a password is an extra option. */
+const signInMethods = (a) => ['Phone code', a.has_password && 'Password'].filter(Boolean);
 
 const scopeText = (g) => (g.tower_names?.length ? g.tower_names.join(', ') : 'Whole community');
 
@@ -44,6 +50,43 @@ export default function Admins() {
 
   useEffect(() => { load(); }, [load]);
 
+  const columns = useMemo(() => [
+    {
+      key: 'name', label: 'Admin', sort: (a) => a.full_name || a.phone,
+      render: (a) => (
+        <>
+          <strong>{a.full_name || a.phone}</strong>{a.id === me?.id && <span className="muted small"> (you)</span>}
+          <div className="muted small">{a.phone}{a.email ? ` · ${a.email}` : ''}</div>
+          {!a.is_active && <span className="badge danger">Disabled</span>}
+        </>
+      ),
+    },
+    {
+      key: 'access', label: 'Can manage', sort: accessText,
+      render: (a) => (
+        <>
+          {a.is_platform_admin && <div><span className="badge primary">Platform admin · all communities</span></div>}
+          {a.access.map((g) => (
+            <div key={g.id} className="small" style={{ marginTop: 3 }}>
+              <strong>{g.community_name}</strong> · {ROLE_LABELS[g.role] || g.role}
+              <span className="muted"> · {scopeText(g)}</span>
+            </div>
+          ))}
+        </>
+      ),
+    },
+    {
+      key: 'signin', label: 'Can sign in with', sort: (a) => signInMethods(a).length + (a.two_factor_enabled ? 1 : 0),
+      render: (a) => (
+        <div className="chips tight">
+          {signInMethods(a).map((m) => <span key={m} className="badge plain">{m}</span>)}
+          {a.two_factor_enabled && <span className="badge success">2FA on</span>}
+        </div>
+      ),
+    },
+    { key: 'last', label: 'Last login', className: 'small muted', sort: (a) => a.last_login || '', render: (a) => (a.last_login ? F.date(a.last_login) : 'Never') },
+  ], [me]);
+
   return (
     <>
       <div className="page-head">
@@ -72,49 +115,15 @@ export default function Admins() {
         </div>
       </div>
 
-      <div className="card">
-        {error && <div className="empty"><div className="error-box">{error}</div><button className="btn" onClick={load}>Retry</button></div>}
-        {!error && items === null && <Spinner />}
-        {!error && items?.length === 0 && (
+      <DataTable columns={columns} rows={items} error={error} onRetry={load} countLabel={['admin', 'admins']}
+        onRowClick={(a) => setDrawer({ mode: 'edit', item: a })}
+        empty={(
           <div className="empty">
             <div className="empty-ic"><UserCog size={28} /></div>
             <h3>{query ? 'No admins match your search' : scopeId ? `No admins for ${community?.name} yet` : 'No admins yet'}</h3>
             <button className="btn primary" style={{ marginTop: 10 }} onClick={() => setDrawer({ mode: 'create' })}><Plus size={15} /> Add admin</button>
           </div>
-        )}
-        {!error && items?.length > 0 && (
-          <div className="table-wrap">
-            <table>
-              <thead><tr><th>Admin</th><th>Can manage</th><th>Sign-in</th><th>Last login</th></tr></thead>
-              <tbody>
-                {items.map((a) => (
-                  <tr key={a.id} onClick={() => setDrawer({ mode: 'edit', item: a })} style={{ cursor: 'pointer' }}>
-                    <td>
-                      <strong>{a.full_name || a.phone}</strong>{a.id === me?.id && <span className="muted small"> (you)</span>}
-                      <div className="muted small">{a.phone}{a.email ? ` · ${a.email}` : ''}</div>
-                      {!a.is_active && <span className="badge danger">Disabled</span>}
-                    </td>
-                    <td>
-                      {a.is_platform_admin && <div><span className="badge primary">Platform admin · all communities</span></div>}
-                      {a.access.map((g) => (
-                        <div key={g.id} className="small" style={{ marginTop: 3 }}>
-                          <strong>{g.community_name}</strong> · {ROLE_LABELS[g.role] || g.role}
-                          <span className="muted"> · {scopeText(g)}</span>
-                        </div>
-                      ))}
-                    </td>
-                    <td className="small">
-                      <div>{a.has_password ? 'Password or phone code' : 'Phone code only'}</div>
-                      {a.two_factor_enabled && <span className="badge success">2FA on</span>}
-                    </td>
-                    <td className="small muted">{a.last_login ? F.date(a.last_login) : 'Never'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+        )} />
 
       {drawer && (
         <Drawer title={drawer.mode === 'edit' ? `Edit ${drawer.item.full_name || drawer.item.phone}` : 'Add admin'}

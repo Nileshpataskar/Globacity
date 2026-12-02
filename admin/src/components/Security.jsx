@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Copy, LockKeyhole, LogOut, MonitorSmartphone, ShieldCheck, ShieldOff } from 'lucide-react';
 import { api, tokens } from '../api.js';
 import { F } from '../resources.js';
-import { Spinner, useSession, BtnSpinner } from '../session.jsx';
+import { useSession, BtnSpinner } from '../session.jsx';
+import DataTable from './DataTable.jsx';
 
 /** Groups a base32 secret in fours so it is easy to type into an authenticator app. */
 const groupSecret = (s) => (s || '').replace(/(.{4})/g, '$1 ').trim();
@@ -202,6 +203,20 @@ function SessionsCard() {
   };
 
   const others = (rows || []).filter((r) => !r.is_current);
+  const columns = [
+    { key: 'device', label: 'Device', sort: (r) => r.device || '', render: (r) => <><div>{r.device || 'Unknown device'}</div><div className="sub">{r.ip_address ? `IP ${r.ip_address}` : ''}</div></> },
+    { key: 'in', label: 'Signed in', sort: (r) => r.created_at || '', render: (r) => F.date(r.created_at) },
+    { key: 'seen', label: 'Last active', sort: (r) => r.last_seen_at || '', render: (r) => F.date(r.last_seen_at) },
+    { key: 'how', label: 'Sign-in', sort: (r) => (r.two_factor ? 1 : 0), render: (r) => (r.two_factor ? <span className="badge success">With 2FA</span> : <span className="badge">Without 2FA</span>) },
+    {
+      key: 'act', label: '', style: { textAlign: 'right' },
+      render: (r) => (r.is_current ? <span className="badge primary">This device</span> : (
+        <button className="btn ghost sm" disabled={!!busy} onClick={() => act(r.id, () => api.del(`/me/sessions/${r.id}/`))}>
+          {busy === r.id ? <><BtnSpinner /> Signing out…</> : <><LogOut size={14} /> Sign out</>}
+        </button>
+      )),
+    },
+  ];
 
   return (
     <section className="card fade-up">
@@ -216,39 +231,8 @@ function SessionsCard() {
           </button>
         )}
       </div>
-      {error && <div className="card-pad" style={{ paddingTop: 0 }}><div className="error-box">{error}</div></div>}
-      {!error && rows === null && <Spinner />}
-      {rows && rows.length === 0 && <div className="empty">No active sessions.</div>}
-      {rows && rows.length > 0 && (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr><th>Device</th><th>Signed in</th><th>Last active</th><th>Sign-in</th><th /></tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} style={{ cursor: 'default' }}>
-                  <td>
-                    <div>{r.device || 'Unknown device'}</div>
-                    <div className="sub">{r.ip_address ? `IP ${r.ip_address}` : ''}</div>
-                  </td>
-                  <td>{F.date(r.created_at)}</td>
-                  <td>{F.date(r.last_seen_at)}</td>
-                  <td>{r.two_factor ? <span className="badge success">With 2FA</span> : <span className="badge">Password / code</span>}</td>
-                  <td style={{ textAlign: 'right' }}>
-                    {r.is_current ? <span className="badge primary">This device</span> : (
-                      <button className="btn ghost sm" disabled={!!busy}
-                        onClick={() => act(r.id, () => api.del(`/me/sessions/${r.id}/`))}>
-                        {busy === r.id ? <><BtnSpinner /> Signing out…</> : <><LogOut size={14} /> Sign out</>}
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <DataTable bare columns={columns} rows={rows} error={error} countLabel={['device', 'devices']}
+        empty={<div className="empty">No active sessions.</div>} />
     </section>
   );
 }

@@ -4,7 +4,8 @@ import { Building2, Pencil, Plus, Search, Trash2, X, Zap } from 'lucide-react';
 import { api } from '../api.js';
 import { iconFor } from '../icons.js';
 import { R } from '../resources.js';
-import { Badge, Spinner, useSession, BtnSpinner } from '../session.jsx';
+import { Badge, useSession, BtnSpinner } from '../session.jsx';
+import DataTable from './DataTable.jsx';
 import Form from './Form.jsx';
 import QuickAddFlats from './QuickAddFlats.jsx';
 import BuildingDesigner from './BuildingDesigner.jsx';
@@ -97,13 +98,20 @@ function ResourceList({ spec }) {
   const canBulk = canDelete && spec.bulkDelete !== false;
   const selectedTower = towers.find((t) => t.id === tower);
 
-  const allIds = useMemo(() => (items || []).map(idOf), [items]); // eslint-disable-line react-hooks/exhaustive-deps
-  const allSelected = allIds.length > 0 && allIds.every((id) => selected.has(id));
-  const toggle = (id) => setSelected((s) => {
-    const n = new Set(s);
-    n.has(id) ? n.delete(id) : n.add(id);
-    return n;
-  });
+  const columns = useMemo(() => spec.columns.map((c, i) => ({
+    label: c.label,
+    // Columns can give a raw sort value (dates, amounts); otherwise sort by the text shown.
+    sort: c.sort || (c.badge ? (j) => c.badge(j)?.[0] : (j) => {
+      const v = c.value(j);
+      return typeof v === 'string' || typeof v === 'number' ? v : '';
+    }),
+    render: (item) => (c.badge ? <Badge value={c.badge(item)} /> : (
+      <>
+        <div>{c.value(item) || (i === 0 ? '—' : '')}</div>
+        {c.sub && c.sub(item) ? <div className="sub">{c.sub(item)}</div> : null}
+      </>
+    )),
+  })), [spec]);
 
   const bulkDelete = async () => {
     const n = selected.size;
@@ -185,13 +193,13 @@ function ResourceList({ spec }) {
         </div>
       )}
 
-      <div className="card fade-up">
-        {error && <div className="empty"><div className="error-box">{error}</div><button className="btn" onClick={load}>Retry</button></div>}
-        {!error && items === null && <Spinner />}
-        {!error && items && items.length === 0 && (
+      <DataTable columns={columns} rows={items} error={error} onRetry={load} rowKey={idOf}
+        selection={canBulk ? { selected, onChange: setSelected } : null}
+        onRowClick={(item) => setDrawer({ mode: 'detail', item })}
+        empty={(
           <div className="empty">
             <div className="empty-ic"><Icon size={28} /></div>
-            <h3>Nothing here yet</h3>
+            <h3>{query || filterIdx || tower ? 'Nothing matches these filters' : 'Nothing here yet'}</h3>
             {quickAdd && (
               <button className="btn primary" style={{ marginTop: 10 }} onClick={() => openPlan(selectedTower, 'plan')}>
                 <Zap size={15} /> Quick add flats
@@ -203,52 +211,7 @@ function ResourceList({ spec }) {
               </button>
             )}
           </div>
-        )}
-        {!error && items && items.length > 0 && (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  {canBulk && (
-                    <th className="sel">
-                      <input type="checkbox" aria-label="Select all" checked={allSelected}
-                        onChange={() => setSelected(allSelected ? new Set() : new Set(allIds))} />
-                    </th>
-                  )}
-                  {spec.columns.map((c, i) => <th key={i}>{c.label}</th>)}
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((item, idx) => {
-                  const id = idOf(item);
-                  return (
-                    <tr key={id ?? idx} className={selected.has(id) ? 'is-selected' : ''}
-                      style={{ animationDelay: `${Math.min(idx, 15) * 18}ms` }}
-                      onClick={() => setDrawer({ mode: 'detail', item })}>
-                      {canBulk && (
-                        <td className="sel" onClick={(e) => e.stopPropagation()}>
-                          <input type="checkbox" aria-label="Select" checked={selected.has(id)} onChange={() => toggle(id)} />
-                        </td>
-                      )}
-                      {spec.columns.map((c, i) => (
-                        <td key={i}>
-                          {c.badge ? <Badge value={c.badge(item)} /> : (
-                            <>
-                              <div>{c.value(item) || (i === 0 ? '—' : '')}</div>
-                              {c.sub && c.sub(item) ? <div className="sub">{c.sub(item)}</div> : null}
-                            </>
-                          )}
-                        </td>
-                      ))}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-      {items && items.length > 0 && <p className="count" style={{ marginTop: 10 }}>{items.length} {items.length === 1 ? 'item' : 'items'}</p>}
+        )} />
 
       {drawer && (
         <Drawer

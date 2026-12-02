@@ -53,6 +53,8 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = AuditLogSerializer
     permission_classes = [IsAuthenticated, CanReadAuditLog]
     filter_backends = []
+    #: ``?ordering=`` values the dashboard may sort by (prefix ``-`` for newest / highest first).
+    ORDERING_FIELDS = ('created_at', 'actor_label', 'action', 'object_type', 'status_code', 'ip_address')
 
     def get_queryset(self):
         qs = AuditLog.objects.all()
@@ -77,6 +79,9 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
             qs = qs.filter(created_at__date__gte=parse_date(p['date_from']))
         if p.get('date_to') and parse_date(p['date_to']):
             qs = qs.filter(created_at__date__lte=parse_date(p['date_to']))
+        order = p.get('ordering', '')
+        if order.lstrip('-') in self.ORDERING_FIELDS:
+            qs = qs.order_by(order, '-id')
         return qs
 
     @extend_schema(responses={(200, 'text/csv'): bytes})

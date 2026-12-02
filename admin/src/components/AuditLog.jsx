@@ -1,10 +1,11 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ChevronDown, ChevronLeft, ChevronRight, Copy, Download, RefreshCw, ScrollText, Search, ShieldAlert, ShieldCheck,
+  ChevronDown, Copy, Download, RefreshCw, ScrollText, Search, ShieldAlert, ShieldCheck,
 } from 'lucide-react';
 import { api } from '../api.js';
 import { F } from '../resources.js';
-import { Spinner, useSession, BtnSpinner } from '../session.jsx';
+import { useSession, BtnSpinner } from '../session.jsx';
+import DataTable from './DataTable.jsx';
 
 const PAGE_SIZE = 50;
 
@@ -34,6 +35,8 @@ export default function AuditLog() {
   }));
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(PAGE_SIZE);
+  const [ordering, setOrdering] = useState('');
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [open, setOpen] = useState(null);
@@ -59,11 +62,11 @@ export default function AuditLog() {
     setError(null);
     setOpen(null);
     try {
-      setData(await api.get('/manage/audit-logs/', { ...filters, page, page_size: PAGE_SIZE }));
+      setData(await api.get('/manage/audit-logs/', { ...filters, page, page_size: pageSize, ...(ordering ? { ordering } : {}) }));
     } catch (e) {
       setError(e.message);
     }
-  }, [filters, page]);
+  }, [filters, page, pageSize, ordering]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -110,7 +113,31 @@ export default function AuditLog() {
   };
 
   const rows = data?.results || [];
-  const pages = data ? Math.max(1, Math.ceil(data.count / PAGE_SIZE)) : 1;
+  const columns = [
+    {
+      key: 'time', label: 'Time', sortKey: 'created_at',
+      render: (r) => <span title={fullTime(r.created_at)}><div>{F.date(r.created_at)}</div><div className="sub">#{r.id}</div></span>,
+    },
+    { key: 'who', label: 'Who', sortKey: 'actor_label', render: (r) => <><div>{r.actor_label || 'Anonymous'}</div><div className="sub">{r.actor_roles || '—'}</div></> },
+    {
+      key: 'action', label: 'Action', sortKey: 'action',
+      render: (r) => (
+        <>
+          <span className={`badge ${actionTone(r.action)}`}>{ACTION_LABELS[r.action] || F.human(r.action)}</span>
+          {!filters.community && r.community_id && communityName[r.community_id] && (
+            <div className="sub" style={{ marginTop: 4 }}>{communityName[r.community_id]}</div>
+          )}
+        </>
+      ),
+    },
+    { key: 'what', label: 'What', sortKey: 'object_type', render: (r) => <><div>{r.object_type || '—'}</div>{r.object_id && <div className="sub mono">{r.object_id}</div>}</> },
+    { key: 'result', label: 'Result', sortKey: 'status_code', render: (r) => (r.status_code ? <span className={`badge ${statusTone(r.status_code)}`}>{r.status_code}</span> : '—') },
+    { key: 'ip', label: 'IP address', sortKey: 'ip_address', className: 'mono', render: (r) => r.ip_address || '—' },
+    {
+      key: 'open', label: '', style: { width: 40 },
+      render: (r) => <ChevronDown size={16} style={{ transition: 'transform .2s', transform: open === r.id ? 'rotate(180deg)' : 'none', color: 'var(--muted)' }} />,
+    },
+  ];
   const filtered = Object.entries(filters).some(([k, v]) => v && !(k === 'community' && v === community?.id));
 
   return (
@@ -189,90 +216,40 @@ export default function AuditLog() {
         )}
       </div>
 
-      <div className="card fade-up">
-        {error && <div className="empty"><div className="error-box">{error}</div><button className="btn" onClick={load}>Retry</button></div>}
-        {!error && data === null && <Spinner />}
-        {!error && data && rows.length === 0 && (
+      <DataTable className="audit-table" columns={columns} rows={data ? rows : null} error={error} onRetry={load}
+        countLabel={['entry', 'entries']}
+        onRowClick={(r) => setOpen(open === r.id ? null : r.id)}
+        rowClassName={(r) => (open === r.id ? 'is-selected' : '')}
+        renderExpanded={(r) => open === r.id && <AuditDetail r={r} communityName={communityName} />}
+        server={{
+          page, count: data?.count || 0, pageSize, onPage: setPage,
+          onPageSize: (n) => { setPageSize(n); setPage(1); },
+          onOrdering: (o) => { setOrdering(o); setPage(1); },
+        }}
+        empty={(
           <div className="empty">
             <div className="empty-ic"><ScrollText size={28} /></div>
             <h3>No entries</h3>
             {filtered && <p>Try clearing the filters.</p>}
           </div>
-        )}
-        {!error && rows.length > 0 && (
-          <div className="table-wrap">
-            <table className="audit-table">
-              <thead>
-                <tr><th>Time</th><th>Who</th><th>Action</th><th>What</th><th>Result</th><th>IP address</th><th /></tr>
-              </thead>
-              <tbody>
-                {rows.map((r, idx) => {
-                  const isOpen = open === r.id;
-                  return (
-                    <Fragment key={r.id}>
-                      <tr className={isOpen ? 'is-selected' : ''} style={{ animationDelay: `${Math.min(idx, 15) * 18}ms` }}
-                        onClick={() => setOpen(isOpen ? null : r.id)} aria-expanded={isOpen}>
-                        <td title={fullTime(r.created_at)}>
-                          <div>{F.date(r.created_at)}</div>
-                          <div className="sub">#{r.id}</div>
-                        </td>
-                        <td>
-                          <div>{r.actor_label || 'Anonymous'}</div>
-                          <div className="sub">{r.actor_roles || '—'}</div>
-                        </td>
-                        <td>
-                          <span className={`badge ${actionTone(r.action)}`}>{ACTION_LABELS[r.action] || F.human(r.action)}</span>
-                          {!filters.community && r.community_id && communityName[r.community_id] && (
-                            <div className="sub" style={{ marginTop: 4 }}>{communityName[r.community_id]}</div>
-                          )}
-                        </td>
-                        <td>
-                          <div>{r.object_type || '—'}</div>
-                          {r.object_id && <div className="sub mono">{r.object_id}</div>}
-                        </td>
-                        <td>{r.status_code ? <span className={`badge ${statusTone(r.status_code)}`}>{r.status_code}</span> : '—'}</td>
-                        <td className="mono">{r.ip_address || '—'}</td>
-                        <td style={{ width: 40 }}>
-                          <ChevronDown size={16} style={{ transition: 'transform .2s', transform: isOpen ? 'rotate(180deg)' : 'none', color: 'var(--muted)' }} />
-                        </td>
-                      </tr>
-                      {isOpen && (
-                        <tr className="audit-detail">
-                          <td colSpan={7}>
-                            <dl className="details" style={{ margin: 0 }}>
-                              <dt>When</dt><dd>{fullTime(r.created_at)}</dd>
-                              <dt>Request</dt><dd className="mono">{[r.method, r.path].filter(Boolean).join(' ') || '—'}</dd>
-                              {r.community_id && <><dt>Community</dt><dd>{communityName[r.community_id] || r.community_id}</dd></>}
-                              <dt>Device / browser</dt><dd>{r.user_agent || '—'}</dd>
-                              <dt>Details</dt>
-                              <dd>
-                                {r.details && Object.keys(r.details).length
-                                  ? <pre className="json">{JSON.stringify(r.details, null, 2)}</pre> : '—'}
-                              </dd>
-                              <dt>Entry hash</dt><dd className="mono" style={{ wordBreak: 'break-all' }}>{r.hash}</dd>
-                            </dl>
-                          </td>
-                        </tr>
-                      )}
-                    </Fragment>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {data && data.count > 0 && (
-        <div className="row" style={{ marginTop: 10 }}>
-          <p className="count" style={{ margin: 0, flex: 1 }}>
-            {((page - 1) * PAGE_SIZE + 1).toLocaleString()}–{Math.min(page * PAGE_SIZE, data.count).toLocaleString()} of {data.count.toLocaleString()} entries
-          </p>
-          <button className="btn sm" disabled={!data.previous} onClick={() => setPage((p) => p - 1)}><ChevronLeft size={14} /> Newer</button>
-          <span className="small muted">Page {page} of {pages}</span>
-          <button className="btn sm" disabled={!data.next} onClick={() => setPage((p) => p + 1)}>Older <ChevronRight size={14} /></button>
-        </div>
-      )}
+        )} />
     </>
+  );
+}
+
+function AuditDetail({ r, communityName }) {
+  return (
+    <dl className="details" style={{ margin: 0 }}>
+      <dt>When</dt><dd>{fullTime(r.created_at)}</dd>
+      <dt>Request</dt><dd className="mono">{[r.method, r.path].filter(Boolean).join(' ') || '—'}</dd>
+      {r.community_id && <><dt>Community</dt><dd>{communityName[r.community_id] || r.community_id}</dd></>}
+      <dt>Device / browser</dt><dd>{r.user_agent || '—'}</dd>
+      <dt>Details</dt>
+      <dd>
+        {r.details && Object.keys(r.details).length
+          ? <pre className="json">{JSON.stringify(r.details, null, 2)}</pre> : '—'}
+      </dd>
+      <dt>Entry hash</dt><dd className="mono" style={{ wordBreak: 'break-all' }}>{r.hash}</dd>
+    </dl>
   );
 }

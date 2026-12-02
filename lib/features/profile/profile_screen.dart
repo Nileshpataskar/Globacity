@@ -14,6 +14,8 @@ import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../home/property_switcher.dart';
 import 'settings_screens.dart' show openLegalPage;
+import '../../data/api/token_store.dart';
+import '../auth/auth_flow.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -138,8 +140,9 @@ class ProfileScreen extends ConsumerWidget {
               MenuTile(icon: Icons.event_repeat_rounded, title: 'Frequent entries', onTap: () => context.push('${Routes.household}?tab=4')),
               MenuTile(icon: Icons.add_home_outlined, title: 'Join another community', onTap: () => context.push(Routes.joinCommunity)),
               if (ref.watch(isManagerProvider))
-                MenuTile(icon: Icons.admin_panel_settings_outlined, title: 'Open management',
-                    onTap: () => context.go(Routes.manageHome)),
+                MenuTile(icon: Icons.admin_panel_settings_outlined, title: 'Switch to community admin',
+                    subtitle: 'Opens the management app next time too',
+                    onTap: () => switchAppTo(context, ref, SignInAs.management)),
             ],
           ),
           TileGroup(

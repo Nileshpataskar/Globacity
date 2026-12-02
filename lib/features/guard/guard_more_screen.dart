@@ -10,6 +10,8 @@ import '../../core/widgets/widgets.dart';
 import '../../data/guard.dart';
 import '../../data/manage.dart';
 import '../../data/providers.dart';
+import '../../data/api/token_store.dart';
+import '../auth/auth_flow.dart';
 
 /// Guard menu + profile.
 class GuardMoreScreen extends ConsumerWidget {
@@ -64,9 +66,9 @@ class GuardMoreScreen extends ConsumerWidget {
             children: [
               MenuTile(icon: Icons.notifications_none_rounded, title: 'Notifications', onTap: () => context.push(Routes.notifications)),
               if (hasUnits && !AppConfig.guardApp)
-                MenuTile(icon: Icons.home_outlined, title: 'Switch to resident app', onTap: () => context.go(Routes.home)),
+                MenuTile(icon: Icons.home_outlined, title: 'Switch to resident app', onTap: () => switchAppTo(context, ref, SignInAs.resident)),
               if (ref.watch(isManagerProvider) && !AppConfig.guardApp)
-                MenuTile(icon: Icons.admin_panel_settings_outlined, title: 'Open management', onTap: () => context.go(Routes.manageHome)),
+                MenuTile(icon: Icons.admin_panel_settings_outlined, title: 'Open management', onTap: () => switchAppTo(context, ref, SignInAs.management)),
               MenuTile(icon: Icons.description_outlined, title: 'Terms & conditions', onTap: () => context.push(Routes.terms)),
             ],
           ),

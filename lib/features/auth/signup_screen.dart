@@ -10,6 +10,7 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/utils/context_ext.dart';
 import '../../core/widgets/widgets.dart';
 import '../../data/api/api_client.dart';
+import '../../data/api/token_store.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../profile/settings_screens.dart' show openLegalPage;
@@ -67,6 +68,8 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
           acceptedTerms: _agreed,
         ));
     setState(() => _busy = true);
+    // New accounts are residents; admins are created by a platform admin.
+    await ref.read(tokenStoreProvider).saveSignInAs(SignInAs.resident);
     try {
       final devCode = await ref.read(sessionProvider.notifier).requestOtp(phone, purpose: 'signup');
       if (mounted) {

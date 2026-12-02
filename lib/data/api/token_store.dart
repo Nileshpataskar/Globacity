@@ -15,12 +15,17 @@ class TokenStore {
 
   /// True once the intro slides were shown on this device. Survives logout.
   bool onboardingSeen = false;
+
+  /// How the person signs in on this device: [SignInAs.resident] (their home) or [SignInAs.management]
+  /// (the community they run). Someone can be both; this decides which app they see. Survives logout.
+  SignInAs signInAs = SignInAs.resident;
   bool _loaded = false;
 
   static const _kAccess = 'access';
   static const _kRefresh = 'refresh';
   static const _kUnit = 'unit_id';
   static const _kOnboarding = 'onboarding_seen';
+  static const _kSignInAs = 'sign_in_as';
 
   Future<void> load() async {
     if (_loaded || !persistent) return;
@@ -29,6 +34,7 @@ class TokenStore {
       refresh = await _storage.read(key: _kRefresh);
       unitId = await _storage.read(key: _kUnit);
       onboardingSeen = await _storage.read(key: _kOnboarding) == '1';
+      signInAs = SignInAs.parse(await _storage.read(key: _kSignInAs));
     } catch (_) {
       // Storage can be unavailable (e.g. private browsing); fall back to memory only.
     }
@@ -52,6 +58,11 @@ class TokenStore {
     await _write(_kOnboarding, '1');
   }
 
+  Future<void> saveSignInAs(SignInAs value) async {
+    signInAs = value;
+    await _write(_kSignInAs, value.name);
+  }
+
   /// Signs out: removes tokens and the selected unit, keeps device preferences.
   Future<void> clear() async {
     access = refresh = unitId = null;
@@ -70,4 +81,12 @@ class TokenStore {
       }
     } catch (_) {}
   }
+}
+
+/// The two ways to use the GlobaCity app.
+enum SignInAs {
+  resident,
+  management;
+
+  static SignInAs parse(String? value) => value == management.name ? management : resident;
 }

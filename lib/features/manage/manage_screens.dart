@@ -12,6 +12,8 @@ import '../../data/models.dart';
 import '../../data/providers.dart';
 import 'manage_kit.dart';
 import 'resources.dart';
+import '../../data/api/token_store.dart';
+import '../auth/auth_flow.dart';
 
 // ---------------------------------------------------------------------------
 // Shell
@@ -577,7 +579,9 @@ class ManageMoreScreen extends ConsumerWidget {
             ]),
           TileGroup(title: 'Account', children: [
             MenuTile(icon: Icons.notifications_none_rounded, title: 'Notifications', onTap: () => context.push(Routes.notifications)),
-            if (hasUnits) MenuTile(icon: Icons.home_outlined, title: 'Switch to resident app', onTap: () => context.go(Routes.home)),
+            if (hasUnits)
+              MenuTile(icon: Icons.home_outlined, title: 'Switch to resident', subtitle: 'Your own flat: visitors, bills',
+                  onTap: () => switchAppTo(context, ref, SignInAs.resident)),
             if (roles.contains('guard'))
               MenuTile(icon: Icons.shield_outlined, title: 'Switch to guard app', onTap: () => context.go(Routes.guardHome)),
           ]),

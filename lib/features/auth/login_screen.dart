@@ -10,6 +10,7 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/utils/context_ext.dart';
 import '../../core/widgets/widgets.dart';
 import '../../data/api/api_client.dart';
+import '../../data/api/token_store.dart';
 import '../../data/models.dart';
 import '../../data/providers.dart';
 import '../profile/settings_screens.dart' show openLegalPage;
@@ -34,6 +35,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _obscure = true;
   bool _busy = false;
 
+  /// Resident or community admin: the same account can be both, this picks the app shown after sign-in.
+  late SignInAs _as = ref.read(tokenStoreProvider).signInAs;
+  bool get _admin => !AppConfig.guardApp && _as == SignInAs.management;
+
   @override
   void dispose() {
     _phone.dispose();
@@ -46,6 +51,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _busy = true);
     ref.read(pendingSignupProvider.notifier).set(null); // a login is never a sign-up
+    if (!AppConfig.guardApp) await ref.read(tokenStoreProvider).saveSignInAs(_as);
+    if (!mounted) return;
     final session = ref.read(sessionProvider.notifier);
     if (_mode == _Mode.phone) {
       final phone = '${(_country ?? _defaultCountry(countries)).phoneCode}${_phone.text}';
@@ -94,10 +101,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         title: Text(AppConfig.guardApp ? 'Not registered as staff' : 'Number not registered'),
         content: Text(AppConfig.guardApp
             ? '$number is not added as a guard yet. Ask your society admin to add you under Staff & roles, then sign in again.'
-            : '$number doesn\'t have a GlobaCity account yet. Create one in a minute: we\'ll verify the same number.'),
+            : _admin
+                ? '$number is not a community admin. Ask your platform admin to add you under Admins & access.'
+                : '$number doesn\'t have a GlobaCity account yet. Create one in a minute: we\'ll verify the same number.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(AppConfig.guardApp ? 'OK' : 'Cancel')),
-          if (!AppConfig.guardApp)
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(AppConfig.guardApp || _admin ? 'OK' : 'Cancel')),
+          if (!AppConfig.guardApp && !_admin)
             FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Sign up')),
         ],
       ),
@@ -114,10 +123,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final countries = ref.watch(countriesProvider);
     return AuthScaffold(
-      title: AppConfig.guardApp ? 'Guard sign in' : 'Welcome back',
+      title: AppConfig.guardApp ? 'Guard sign in' : _admin ? 'Community admin' : 'Welcome back',
       subtitle: AppConfig.guardApp
           ? 'Use the phone number your society added you with.'
-          : 'Sign in to manage your home and community.',
+          : _admin
+              ? 'Run your community: approvals, bills, notices and the gate.'
+              : 'Sign in to your home: visitors, bills and your community.',
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.sm, AppSpacing.xl, AppSpacing.xl),
@@ -126,6 +137,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (!AppConfig.guardApp) ...[
+                  Text('Sign in as', style: context.text.labelLarge),
+                  const SizedBox(height: AppSpacing.sm),
+                  _SignInAsPicker(value: _as, onChanged: (v) => setState(() => _as = v)),
+                  const SizedBox(height: AppSpacing.xl),
+                ],
                 SegmentedButton<_Mode>(
                   segments: const [
                     ButtonSegment(value: _Mode.phone, label: Text('Mobile'), icon: Icon(Icons.phone_iphone_rounded)),
@@ -148,7 +165,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   busy: _busy,
                   onPressed: !countries.hasValue ? null : () => _submit(countries.value!),
                 ),
-                if (!AppConfig.guardApp) ...[
+                if (!AppConfig.guardApp && !_admin) ...[
                 const SizedBox(height: AppSpacing.sm),
                 Wrap(
                   alignment: WrapAlignment.center,
@@ -270,6 +287,66 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           alignment: AlignmentDirectional.centerEnd,
           child: TextButton(onPressed: () => context.push(Routes.forgotPassword), child: const Text('Forgot password?')),
         ),
+      ],
+    );
+  }
+}
+
+/// Two large cards: Resident / Community admin.
+class _SignInAsPicker extends StatelessWidget {
+  const _SignInAsPicker({required this.value, required this.onChanged});
+
+  final SignInAs value;
+  final ValueChanged<SignInAs> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget card(SignInAs v, IconData icon, String title, String sub) {
+      final on = value == v;
+      final scheme = context.scheme;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: on,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: () => onChanged(v),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.all(AppSpacing.md),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                color: on ? scheme.primaryContainer.withValues(alpha: .55) : scheme.surface,
+                border: Border.all(color: on ? scheme.primary : scheme.outlineVariant, width: on ? 2 : 1),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(icon, color: on ? scheme.primary : scheme.onSurfaceVariant),
+                      const Spacer(),
+                      Icon(on ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, size: 20,
+                          color: on ? scheme.primary : scheme.outline),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(title, style: context.text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 2),
+                  Text(sub, style: context.text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        card(SignInAs.resident, Icons.home_rounded, 'Resident', 'My flat, visitors, bills'),
+        const SizedBox(width: AppSpacing.md),
+        card(SignInAs.management, Icons.admin_panel_settings_rounded, 'Community admin', 'Manage the community'),
       ],
     );
   }

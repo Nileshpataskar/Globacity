@@ -179,8 +179,7 @@ class _WalkInScreenState extends ConsumerState<WalkInScreen> {
             ),
           LabeledField(
             label: 'Mobile number',
-            child: TextField(controller: _phone, keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(prefixIcon: Icon(Icons.phone_outlined))),
+            child: PhoneField(controller: _phone, label: null),
           ),
           LabeledField(
             label: 'Vehicle number (optional)',

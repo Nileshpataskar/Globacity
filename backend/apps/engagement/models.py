@@ -223,3 +223,76 @@ class MoveDocument(BaseModel):
     request = models.ForeignKey(MoveRequest, on_delete=models.CASCADE, related_name='documents')
     doc_type = models.CharField(max_length=60, help_text='e.g. Emirates ID, Tenancy contract')
     file = models.FileField(upload_to='move-documents/')
+
+
+def _t(h, m=0):
+    import datetime
+
+    return datetime.time(h, m)
+
+
+class Amenity(BaseModel):
+    """A bookable shared facility: clubhouse, party hall, gym, pool, court, BBQ area..."""
+
+    class Kind(models.TextChoices):
+        CLUBHOUSE = 'clubhouse', 'Clubhouse / party hall'
+        GYM = 'gym', 'Gym'
+        POOL = 'pool', 'Swimming pool'
+        COURT = 'court', 'Sports court'
+        BBQ = 'bbq', 'BBQ area'
+        OTHER = 'other', 'Other'
+
+    community = models.ForeignKey('communities.Community', on_delete=models.CASCADE, related_name='amenities')
+    name = models.CharField(max_length=100)
+    kind = models.CharField(max_length=20, choices=Kind.choices, default=Kind.CLUBHOUSE)
+    description = models.CharField(max_length=255, blank=True)
+    rules = models.TextField(blank=True, help_text='Shown to residents before they book')
+    open_time = models.TimeField(default=_t(6))
+    close_time = models.TimeField(default=_t(22))
+    slot_minutes = models.PositiveSmallIntegerField(default=60, help_text='Length of one booking slot')
+    max_slots = models.PositiveSmallIntegerField(default=2, help_text='Longest booking, in slots')
+    bookings_per_slot = models.PositiveSmallIntegerField(
+        default=1, help_text='How many flats can book the same time. 1 = private (e.g. party hall)')
+    advance_days = models.PositiveSmallIntegerField(default=30, help_text='How many days ahead residents can book')
+    fee = models.DecimalField(max_digits=12, decimal_places=3, default=0, help_text='Per slot, billed to the flat. 0 = free')
+    requires_approval = models.BooleanField(default=False, help_text='Management approves each booking')
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['name']
+        verbose_name_plural = 'amenities'
+
+    def __str__(self):
+        return self.name
+
+
+class AmenityBooking(BaseModel):
+    class Status(models.TextChoices):
+        PENDING = 'pending', 'Waiting for approval'
+        CONFIRMED = 'confirmed', 'Confirmed'
+        REJECTED = 'rejected', 'Declined'
+        CANCELLED = 'cancelled', 'Cancelled'
+
+    ACTIVE = (Status.PENDING, Status.CONFIRMED)
+
+    amenity = models.ForeignKey(Amenity, on_delete=models.CASCADE, related_name='bookings')
+    unit = models.ForeignKey('communities.Unit', on_delete=models.CASCADE, related_name='amenity_bookings')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='+')
+    date = models.DateField()
+    start_time = models.TimeField()
+    end_time = models.TimeField()
+    guests = models.PositiveSmallIntegerField(default=1)
+    note = models.CharField(max_length=255, blank=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.CONFIRMED)
+    fee = models.DecimalField(max_digits=12, decimal_places=3, default=0)
+    invoice = models.ForeignKey('finance.Invoice', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name='+')
+    review_note = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        ordering = ['date', 'start_time']
+        indexes = [models.Index(fields=['amenity', 'date'])]
+
+    def __str__(self):
+        return f'{self.amenity} {self.date} {self.start_time:%H:%M}-{self.end_time:%H:%M}'

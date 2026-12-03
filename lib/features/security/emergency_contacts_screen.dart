@@ -25,7 +25,7 @@ class EmergencyContactsScreen extends ConsumerWidget {
           children: [
             TextField(controller: name, decoration: const InputDecoration(labelText: 'Name')),
             const SizedBox(height: AppSpacing.md),
-            TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone')),
+            PhoneField(controller: phone, label: 'Phone'),
             const SizedBox(height: AppSpacing.lg),
             FilledButton(
               onPressed: () async {

@@ -125,8 +125,12 @@ async function send(method, path, body, { auth = true, query, device = false, ra
   if (res.status === 204) return null;
   const text = await res.text();
   let data = null;
-  try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+  try { data = text ? JSON.parse(text) : null; } catch { data = /^\s*</.test(text) ? null : text; } // HTML error pages: no raw markup
   if (!res.ok) {
+    if (data == null && res.status >= 500) {
+      throw new ApiError('Something went wrong on the server. Refresh the page to check whether your change was saved, then try again; '
+        + 'if it keeps happening, report it.', res.status);
+    }
     const err = new ApiError(pickMessage(data) || `Request failed (${res.status})`, res.status, data);
     if (res.status === 401 && auth && tokens.access) {
       // Still refused after a refresh: this device was signed out (remotely, or after a role change).

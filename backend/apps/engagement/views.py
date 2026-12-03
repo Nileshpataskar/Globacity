@@ -438,6 +438,14 @@ class ManagePollViewSet(ManageViewSet):
         serializer.validated_data.pop('option_labels', None)
         super().perform_update(serializer)
 
+    def update(self, request, *args, **kwargs):
+        # Reload with vote counts (the saved instance's options are not annotated).
+        partial = kwargs.pop('partial', False)
+        s = self.get_serializer(self.get_object(), data=request.data, partial=partial)
+        s.is_valid(raise_exception=True)
+        self.perform_update(s)
+        return Response(self.get_serializer(self.get_queryset().get(pk=s.instance.pk)).data)
+
 
 class ManageEventViewSet(ManageViewSet):
     serializer_class = ManageEventSerializer

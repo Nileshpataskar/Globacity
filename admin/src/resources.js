@@ -578,6 +578,75 @@ R.bookings = {
   canCreate: false, canEdit: false, canDelete: false,
 };
 
+// Amenities (clubhouse, gym, pool...): residents book time slots in the app.
+F.time = (v) => {
+  if (!v) return '';
+  const [h, m] = String(v).split(':').map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+};
+const AMENITY_KINDS = ['clubhouse', 'gym', 'pool', 'court', 'bbq', 'other'];
+const AMENITY_KIND_LABELS = { clubhouse: 'Clubhouse / party hall', gym: 'Gym', pool: 'Swimming pool', court: 'Sports court', bbq: 'BBQ area', other: 'Other' };
+const slotLen = (m) => (m % 60 ? `${m} min` : `${m / 60} hour${m === 60 ? '' : 's'}`);
+
+R.amenities = {
+  title: 'Amenities', path: '/manage/amenities/', icon: '🏊', communityOnly: true,
+  columns: [
+    { label: 'Amenity', value: (j) => j.name, sub: (j) => AMENITY_KIND_LABELS[j.kind] || j.kind_label },
+    { label: 'Open', value: (j) => `${F.time(j.open_time)} to ${F.time(j.close_time)}` },
+    { label: 'Slots', value: (j) => `${slotLen(j.slot_minutes)}, up to ${j.max_slots} per booking` },
+    { label: 'Fee', sort: (j) => Number(j.fee ?? 0), value: (j) => (Number(j.fee) ? `${F.money(j.fee, j.currency)} per slot` : 'Free') },
+    { label: '', badge: (j) => (!j.is_active ? ['Hidden', ''] : j.requires_approval ? ['Needs approval', 'warning'] : ['Instant', 'success']) },
+  ],
+  titleOf: (j) => j.name,
+  details: (j) => [['Type', AMENITY_KIND_LABELS[j.kind]], ['Open', `${F.time(j.open_time)} to ${F.time(j.close_time)}`],
+    ['Slot length', slotLen(j.slot_minutes)], ['Most slots in one booking', j.max_slots], ['Flats per slot', j.bookings_per_slot],
+    ['Book up to', `${j.advance_days} days ahead`], ['Fee', Number(j.fee) ? `${F.money(j.fee, j.currency)} per slot, added to the flat's bills` : 'Free'],
+    ['Approval', j.requires_approval ? 'Management approves each booking' : 'Confirmed straight away'],
+    ['Description', j.description], ['Rules', j.rules]],
+  createLabel: 'Add amenity',
+  fields: [
+    { key: 'name', label: 'Name', required: true, hint: 'e.g. Clubhouse, Tennis court 1' },
+    { key: 'kind', label: 'Type', type: 'choice', choices: AMENITY_KINDS, labels: AMENITY_KIND_LABELS, required: true, initial: 'clubhouse' },
+    { key: 'open_time', label: 'Opens at', type: 'time', required: true, initial: '06:00' },
+    { key: 'close_time', label: 'Closes at', type: 'time', required: true, initial: '22:00' },
+    { key: 'slot_minutes', label: 'Slot length (minutes)', type: 'integer', required: true, initial: 60, hint: 'Residents book in steps of this length.' },
+    { key: 'max_slots', label: 'Most slots in one booking', type: 'integer', initial: 2, hint: 'e.g. 4 slots of 1 hour = a 4-hour party.' },
+    { key: 'bookings_per_slot', label: 'Flats per slot', type: 'integer', initial: 1,
+      hint: '1 for a private hall. More for shared spaces like a gym.' },
+    { key: 'advance_days', label: 'Book up to (days ahead)', type: 'integer', initial: 30 },
+    { key: 'fee', label: 'Fee per slot', type: 'decimal', initial: '0', hint: "0 = free. A fee is added to the flat's bills when the booking is confirmed." },
+    { key: 'requires_approval', label: 'Management approves each booking', type: 'boolean' },
+    { key: 'description', label: 'Description', type: 'multiline' },
+    { key: 'rules', label: 'Rules shown before booking', type: 'multiline', hint: 'e.g. No music after 10 PM. Leave the hall clean.' },
+    { key: 'is_active', label: 'Open for booking', type: 'boolean', initial: true },
+  ],
+};
+
+R['amenity-bookings'] = {
+  title: 'Amenity bookings', path: '/manage/amenity-bookings/', icon: '📅',
+  columns: [
+    { label: 'Amenity', value: (j) => j.amenity_name, sub: (j) => (j.guests > 1 ? `${j.guests} guests` : '') },
+    { label: 'Flat', value: (j) => j.unit_label, sub: (j) => j.booked_by },
+    { label: 'When', sort: (j) => `${j.date} ${j.start_time}`, value: (j) => F.date(j.date), sub: (j) => `${F.time(j.start_time)} to ${F.time(j.end_time)}` },
+    { label: 'Fee', sort: (j) => Number(j.fee ?? 0), value: (j) => (Number(j.fee) ? F.money(j.fee, j.currency) : 'Free'), sub: (j) => j.invoice_number },
+    { label: 'Status', badge: (j) => [j.status_label || F.human(j.status), F.tone(j.status)] },
+  ],
+  titleOf: (j) => F.join(j.amenity_name, j.unit_label),
+  details: (j) => [['Amenity', j.amenity_name], ['Flat', j.unit_label], ['Booked by', j.booked_by],
+    ['Date', F.date(j.date)], ['Time', `${F.time(j.start_time)} to ${F.time(j.end_time)}`], ['Guests', j.guests],
+    ['Fee', Number(j.fee) ? F.money(j.fee, j.currency) : 'Free'], ['Bill', j.invoice_number],
+    ['Note from resident', j.note], ['Review note', j.review_note]],
+  filters: [['Pending', { status: 'pending' }], ['Confirmed', { status: 'confirmed' }], ['All', {}]],
+  canCreate: false, canEdit: false, canDelete: false,
+  actions: [
+    { label: 'Approve', path: 'approve/', tone: 'success', fields: NOTE, visible: (j) => j.status === 'pending',
+      intro: (j) => (Number(j.fee) ? `A bill of ${F.money(j.fee, j.currency)} is added to ${j.unit_label}.` : null), success: 'Booking confirmed' },
+    { label: 'Decline', path: 'reject/', tone: 'danger', fields: NOTE, visible: (j) => j.status === 'pending', success: 'Booking declined' },
+    { label: 'Cancel booking', path: 'cancel/', tone: 'danger', fields: NOTE, visible: (j) => j.status === 'confirmed',
+      intro: () => 'The resident is told. An unpaid bill for this booking is cancelled too.', success: 'Booking cancelled' },
+  ],
+};
+
 // ---------------------------------------------------------------- Security
 R['visitor-log'] = {
   title: 'Visitor log', path: '/manage/visitor-log/', icon: '🧍',
@@ -772,7 +841,8 @@ export const NAV = [
     ['r/defaulters', 'Defaulters', 'defaulters'], ['r/charge-types', 'Charge types', 'charge-types']]],
   ['Help desk', [['r/tickets', 'Tickets', 'tickets'], ['r/ticket-categories', 'Categories', 'ticket-categories']]],
   ['Communication', [['r/notices', 'Notices', 'notices'], ['r/polls', 'Polls', 'polls'], ['r/events', 'Events', 'events']]],
-  ['Requests', [['r/move-requests', 'Move in / out', 'move-requests'], ['r/vendors', 'Vendors', 'vendors'], ['r/bookings', 'Bookings', 'bookings']]],
+  ['Requests', [['r/move-requests', 'Move in / out', 'move-requests'], ['r/vendors', 'Vendors', 'vendors'], ['r/bookings', 'Service bookings', 'bookings'],
+    ['r/amenity-bookings', 'Amenity bookings', 'amenity-bookings'], ['r/amenities', 'Amenities', 'amenities']]],
   ['Security', [['r/guard-duty', 'Guard duty', 'guard-duty'], ['r/guard-shifts', 'Shift log', 'guard-shifts'],
     ['r/visitor-log', 'Visitor log', 'visitor-log'], ['r/sos', 'SOS alerts', 'sos'], ['r/incidents', 'Incidents', 'incidents']]],
   ['Moderation', [['r/forum', 'Forum', 'forum'], ['r/classifieds', 'Classifieds', 'classifieds']]],

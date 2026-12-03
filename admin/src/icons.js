@@ -3,7 +3,7 @@ import {
   AlertTriangle, BadgeCheck, Building2, CalendarCheck, CalendarDays, CircleDollarSign, DoorOpen, FileText,
   Fence, Hammer, HeartPulse, LayoutDashboard, Landmark, Megaphone, MessagesSquare, ReceiptText,
   ShieldAlert, Siren, Settings, Tags, Truck, UserCog, Users, Vote, Wallet, Wrench, Footprints, ShoppingBag, Bookmark,
-  ShieldCheck, Clock, ScrollText, LockKeyhole,
+  ShieldCheck, Clock, ScrollText, LockKeyhole, Dumbbell, CalendarClock,
 } from 'lucide-react';
 
 export const ICONS = {
@@ -26,6 +26,8 @@ export const ICONS = {
   'move-requests': Truck,
   vendors: Hammer,
   bookings: CalendarCheck,
+  amenities: Dumbbell,
+  'amenity-bookings': CalendarClock,
   'visitor-log': Footprints,
   'guard-duty': ShieldCheck,
   'guard-shifts': Clock,

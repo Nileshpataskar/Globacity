@@ -1336,3 +1336,126 @@ class MoveRequest {
         _ => Tone.neutral,
       };
 }
+
+// ---------------------------------------------------------------------------
+// Amenities (clubhouse, gym, pool...)
+// ---------------------------------------------------------------------------
+
+/// "18:30:00" -> "6:30 PM".
+String amenityTime(String hhmm) {
+  final p = hhmm.split(':');
+  final h = int.tryParse(p.first) ?? 0;
+  final m = p.length > 1 ? p[1] : '00';
+  return '${h % 12 == 0 ? 12 : h % 12}:$m ${h < 12 ? 'AM' : 'PM'}';
+}
+
+class Amenity {
+  const Amenity({required this.id, required this.name, required this.kind, required this.description, required this.rules,
+      required this.openTime, required this.closeTime, required this.slotMinutes, required this.maxSlots,
+      required this.bookingsPerSlot, required this.advanceDays, required this.fee, required this.currency, required this.requiresApproval});
+
+  factory Amenity.fromJson(Json j) => Amenity(
+        id: _str(j['id']),
+        name: _str(j['name']),
+        kind: _str(j['kind']),
+        description: _str(j['description']),
+        rules: _str(j['rules']),
+        openTime: _str(j['open_time']),
+        closeTime: _str(j['close_time']),
+        slotMinutes: (j['slot_minutes'] as num?)?.toInt() ?? 60,
+        maxSlots: (j['max_slots'] as num?)?.toInt() ?? 1,
+        bookingsPerSlot: (j['bookings_per_slot'] as num?)?.toInt() ?? 1,
+        advanceDays: (j['advance_days'] as num?)?.toInt() ?? 30,
+        fee: _num(j['fee']),
+        currency: _strOrNull(j['currency']),
+        requiresApproval: j['requires_approval'] == true,
+      );
+
+  final String id;
+  final String name;
+
+  /// clubhouse | gym | pool | court | bbq | other
+  final String kind;
+  final String description;
+  final String rules;
+  final String openTime;
+  final String closeTime;
+  final int slotMinutes;
+  final int maxSlots;
+
+  /// How many flats can book the same slot (1 = private).
+  final int bookingsPerSlot;
+  final int advanceDays;
+
+  /// Fee per slot; 0 = free.
+  final double fee;
+  final String? currency;
+  final bool requiresApproval;
+
+  String get hours => '${amenityTime(openTime)} to ${amenityTime(closeTime)}';
+}
+
+class AmenitySlot {
+  const AmenitySlot({required this.start, required this.end, required this.remaining, required this.available});
+
+  factory AmenitySlot.fromJson(Json j) => AmenitySlot(
+        start: _str(j['start']),
+        end: _str(j['end']),
+        remaining: (j['remaining'] as num?)?.toInt() ?? 0,
+        available: j['available'] == true,
+      );
+
+  final String start;
+  final String end;
+  final int remaining;
+  final bool available;
+}
+
+class AmenityBooking {
+  const AmenityBooking({required this.id, required this.amenityName, required this.amenityKind, required this.date,
+      required this.startTime, required this.endTime, required this.guests, required this.status,
+      required this.statusLabel, required this.fee, this.currency, this.invoiceNumber, this.reviewNote});
+
+  factory AmenityBooking.fromJson(Json j) => AmenityBooking(
+        id: _str(j['id']),
+        amenityName: _str(j['amenity_name']),
+        amenityKind: _str(j['amenity_kind']),
+        date: DateTime.parse(_str(j['date'])),
+        startTime: _str(j['start_time']),
+        endTime: _str(j['end_time']),
+        guests: (j['guests'] as num?)?.toInt() ?? 1,
+        status: _str(j['status']),
+        statusLabel: _str(j['status_label']),
+        fee: _num(j['fee']),
+        currency: _strOrNull(j['currency']),
+        invoiceNumber: _strOrNull(j['invoice_number']),
+        reviewNote: _strOrNull(j['review_note']),
+      );
+
+  final String id;
+  final String amenityName;
+  final String amenityKind;
+  final DateTime date;
+  final String startTime;
+  final String endTime;
+  final int guests;
+
+  /// pending | confirmed | rejected | cancelled
+  final String status;
+  final String statusLabel;
+  final double fee;
+  final String? currency;
+  final String? invoiceNumber;
+  final String? reviewNote;
+
+  bool get isActive => status == 'pending' || status == 'confirmed';
+
+  /// Start of the booking in device time (the community's local time on a phone in that country).
+  DateTime get startsAt {
+    final p = startTime.split(':').map(int.parse).toList();
+    return DateTime(date.year, date.month, date.day, p[0], p[1]);
+  }
+
+  bool get isUpcoming => isActive && startsAt.isAfter(DateTime.now());
+  String get timeRange => '${amenityTime(startTime)} to ${amenityTime(endTime)}';
+}

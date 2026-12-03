@@ -72,7 +72,9 @@ class _HouseholdScreenState extends ConsumerState<HouseholdScreen> with SingleTi
             for (var i = 0; i < fields.length; i++)
               Padding(
                 padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                child: TextField(controller: controllers[i], decoration: InputDecoration(labelText: fields[i])),
+                child: fields[i].startsWith('Mobile')
+                    ? PhoneField(controller: controllers[i], label: fields[i])
+                    : TextField(controller: controllers[i], decoration: InputDecoration(labelText: fields[i])),
               ),
             if (withMinor)
               SwitchListTile(

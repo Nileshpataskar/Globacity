@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -169,12 +168,7 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
             if (_type == VisitorType.guest)
               LabeledField(
                 label: 'Mobile number (optional)',
-                child: TextFormField(
-                  controller: _phone,
-                  keyboardType: TextInputType.phone,
-                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]'))],
-                  decoration: const InputDecoration(hintText: '+971 50 123 4567', prefixIcon: Icon(Icons.phone_outlined)),
-                ),
+                child: PhoneField(controller: _phone, label: null),
               ),
             if (!_frequent && (_type == VisitorType.cab || _type == VisitorType.guest))
               LabeledField(

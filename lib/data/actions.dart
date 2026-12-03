@@ -222,6 +222,25 @@ class AppActions {
     return m;
   }
 
+  /// Books consecutive slots; returns the booking (pending when management approves first).
+  Future<AmenityBooking> bookAmenity(String amenityId, String date, String start, String end,
+      {int guests = 1, String note = ''}) async {
+    final b = AmenityBooking.fromJson(await _post('/amenity-bookings/', {
+      'amenity': amenityId, 'date': date, 'start_time': start, 'end_time': end, 'guests': guests, 'note': note,
+    }) as Json);
+    ref.invalidate(amenityBookingsProvider);
+    ref.invalidate(amenitySlotsProvider);
+    ref.invalidate(duesProvider);
+    return b;
+  }
+
+  Future<void> cancelAmenityBooking(String id) async {
+    await _post('/amenity-bookings/$id/cancel/');
+    ref.invalidate(amenityBookingsProvider);
+    ref.invalidate(amenitySlotsProvider);
+    ref.invalidate(duesProvider);
+  }
+
   Future<void> cancelMoveRequest(String id) async {
     await _post('/move-requests/$id/cancel/');
     ref.invalidate(moveRequestsProvider);

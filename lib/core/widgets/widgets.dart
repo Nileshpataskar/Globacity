@@ -6,3 +6,4 @@ export 'async_view.dart';
 export 'brand.dart';
 export 'skeleton.dart';
 export 'photo_picker.dart';
+export 'phone_field.dart';

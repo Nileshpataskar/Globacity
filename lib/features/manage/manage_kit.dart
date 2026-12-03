@@ -821,10 +821,12 @@ class _ValuesFormScreenState extends ConsumerState<ValuesFormScreen> {
     final label = f.required ? '${f.label} *' : f.label;
     String? req(String? v) => f.required && (v == null || v.trim().isEmpty) ? 'Required' : null;
     switch (f.type) {
-      case FieldType.text || FieldType.phone:
+      case FieldType.phone:
+        return PhoneField(controller: _text[f.key]!, label: label, required: f.required);
+      case FieldType.text:
         return TextFormField(
           controller: _text[f.key],
-          keyboardType: f.type == FieldType.phone ? TextInputType.phone : TextInputType.text,
+          keyboardType: TextInputType.text,
           decoration: InputDecoration(labelText: label, helperText: f.hint, helperMaxLines: 3),
           validator: req,
         );

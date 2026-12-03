@@ -10,6 +10,7 @@ import '../features/auth/otp_screen.dart';
 import '../features/auth/signup_screen.dart';
 import '../features/auth/splash_screen.dart';
 import '../features/auth/two_factor_screen.dart';
+import '../features/community/amenities_screen.dart';
 import '../features/community/classifieds_screen.dart';
 import '../features/community/community_screen.dart';
 import '../features/community/directory_screen.dart';
@@ -86,6 +87,8 @@ class Routes {
   static const notices = '/notices';
   static String notice(String id) => '/notices/$id';
   static const polls = '/polls';
+  static const amenities = '/amenities';
+  static String amenity(String id) => '/amenities/$id';
   static const events = '/events';
   static const forum = '/forum';
   static String forumPost(String id) => '/forum/$id';
@@ -220,6 +223,9 @@ final appRouter = GoRouter(
       GoRoute(path: ':id', parentNavigatorKey: _rootKey, builder: (_, s) => NoticeDetailScreen(noticeId: s.pathParameters['id']!)),
     ]),
     _page(Routes.polls, (_) => const PollsScreen()),
+    _page(Routes.amenities, (_) => const AmenitiesScreen(), routes: [
+      GoRoute(path: ':id', parentNavigatorKey: _rootKey, builder: (_, s) => AmenityBookScreen(amenityId: s.pathParameters['id']!)),
+    ]),
     _page(Routes.events, (_) => const EventsScreen()),
     _page(Routes.forum, (_) => const ForumScreen(), routes: [
       GoRoute(path: ':id', parentNavigatorKey: _rootKey, builder: (_, s) => ForumPostScreen(postId: s.pathParameters['id']!)),

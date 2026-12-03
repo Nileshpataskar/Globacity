@@ -193,14 +193,16 @@ final contextProvider = FutureProvider<AppContext>((ref) async {
   return ctx;
 });
 
+/// Lists and details reload whenever a screen opens again (auto-dispose), so items added on the dashboard, such as
+/// a new poll, appear without restarting the app.
 FutureProvider<List<T>> _unitList<T>(String path, T Function(Json) fromJson, [Map<String, dynamic>? query]) =>
-    FutureProvider<List<T>>((ref) async {
+    FutureProvider.autoDispose<List<T>>((ref) async {
       final unit = await ref.watch(unitIdProvider.future);
       return ref.read(apiProvider).list(path, fromJson, query: query, unit: unit);
     });
 
 FutureProviderFamily<T, String> _unitDetail<T>(String Function(String id) path, T Function(Json) fromJson) =>
-    FutureProvider.family<T, String>((ref, id) async {
+    FutureProvider.autoDispose.family<T, String>((ref, id) async {
       final unit = await ref.watch(unitIdProvider.future);
       return fromJson(await ref.read(apiProvider).get(path(id), unit: unit) as Json);
     });
@@ -264,6 +266,15 @@ final eventsProvider = _unitList('/events/', CommunityEvent.fromJson);
 final forumProvider = _unitList('/forum/posts/', ForumPost.fromJson);
 final forumPostProvider = _unitDetail((id) => '/forum/posts/$id/', ForumPost.fromJson);
 final classifiedsProvider = _unitList('/classifieds/', Classified.fromJson);
+final amenitiesProvider = _unitList('/amenities/', Amenity.fromJson);
+final amenityBookingsProvider = _unitList('/amenity-bookings/', AmenityBooking.fromJson);
+
+/// Free slots of an amenity on a day: key is (amenityId, 'YYYY-MM-DD').
+final amenitySlotsProvider = FutureProvider.autoDispose.family<List<AmenitySlot>, (String, String)>((ref, key) async {
+  final unit = await ref.watch(unitIdProvider.future);
+  final data = await ref.read(apiProvider).get('/amenities/${key.$1}/slots/', query: {'date': key.$2}, unit: unit);
+  return (data as List).map((e) => AmenitySlot.fromJson(e as Json)).toList();
+});
 final moveRequestsProvider = _unitList('/move-requests/', MoveRequest.fromJson);
 final vendorsProvider = _unitList('/services/vendors/', ServiceVendor.fromJson);
 final residentsProvider = _unitList('/directory/residents/', Person.resident);

@@ -4,6 +4,7 @@ import { F } from '../resources.js';
 import { useSession, BtnSpinner } from '../session.jsx';
 import PhoneInput, { phoneProblem } from './PhoneInput.jsx';
 import PlacePicker from './PlacePicker.jsx';
+import DateTimeInput, { TIMES, label12 } from './DateTimeInput.jsx';
 
 const read = (obj, key) => key.split('.').reduce((v, k) => (v && typeof v === 'object' ? v[k] : undefined), obj);
 
@@ -33,6 +34,7 @@ function initialValue(field, initial) {
     case 'lines': return (v || []).map((e) => (typeof e === 'object' ? e.label : e)).join('\n');
     case 'datetime': return toLocalInput(v);
     case 'date': return v ? String(v).slice(0, 10) : '';
+    case 'time': return v ? String(v).slice(0, 5) : '';
     default: return v === undefined || v === null ? '' : String(v);
   }
 }
@@ -81,7 +83,7 @@ export default function Form({ fields, initial, submitLabel = 'Save', onSubmit, 
         case 'decimal': v = v === '' ? null : String(v).trim(); break;
         case 'lines': v = v.split('\n').map((x) => x.trim()).filter(Boolean); break;
         case 'datetime': v = v ? new Date(v).toISOString() : null; break;
-        case 'date': v = v || null; break;
+        case 'date': case 'time': v = v || null; break;
         case 'ref': case 'choice': v = v || null; break;
         case 'boolean': case 'refMulti': break;
         default: v = String(v).trim();
@@ -198,8 +200,29 @@ export default function Form({ fields, initial, submitLabel = 'Save', onSubmit, 
           </label>
         );
       }
+      case 'time': {
+        const times = v && !TIMES.includes(v) ? [...TIMES, v].sort() : TIMES;
+        return (
+          <label className="field" key={f.key}>
+            <span>{label}</span>
+            <select value={v} onChange={(e) => set(f.key, e.target.value)}>
+              <option value="">{f.required ? 'Select a time' : 'Not set'}</option>
+              {times.map((t) => <option key={t} value={t}>{label12(t)}</option>)}
+            </select>
+            {hint}
+          </label>
+        );
+      }
+      case 'datetime':
+        return (
+          <div className="field" key={f.key}>
+            <span>{label}</span>
+            <DateTimeInput value={v} required={f.required} onChange={(x) => set(f.key, x)} />
+            {hint}
+          </div>
+        );
       default: {
-        const type = { integer: 'number', decimal: 'number', date: 'date', datetime: 'datetime-local', phone: 'tel' }[f.type] || 'text';
+        const type = { integer: 'number', decimal: 'number', date: 'date', phone: 'tel' }[f.type] || 'text';
         return (
           <label className="field" key={f.key}>
             <span>{label}</span>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpToLine, Building2, Check, CircleCheck, CopyPlus, HardHat, Layers,
-  Lock, Minus, MousePointerSquareDashed, Plus, RotateCcw, Ruler, Trash2, Undo2, X,
+  Lock, Maximize2, Minus, MousePointerSquareDashed, Plus, RotateCcw, Ruler, Trash2, Undo2, X, ZoomIn, ZoomOut,
 } from 'lucide-react';
 import { api } from '../api.js';
 import { BtnSpinner, useSession } from '../session.jsx';
@@ -47,6 +47,12 @@ const OCCUPANCY = {
   vacant: { label: 'Vacant', color: 'var(--muted)' },
 };
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+/** Column letters: A..Z, then AA, AB... */
+const colName = (i) => (i < 26 ? '' : String.fromCharCode(64 + Math.floor(i / 26))) + String.fromCharCode(65 + (i % 26));
+/** Flat box widths for zooming; "fit" picks the largest that shows every flat of a floor without scrolling. */
+const ZOOM_STEPS = [36, 46, 58, 70, 82, 92, 112];
+const MIN_CELL = 36;
+const MAX_FIT_CELL = 92;
 
 /** Fresh layout: floors top → bottom, each a row of cells. The ground floor (G) is added below when chosen. */
 function layout({ from, to, perFloor, ground, type }) {
@@ -108,6 +114,16 @@ export default function BuildingDesigner({ tower: startTower, preset, onClose, o
   const [sel, setSel] = useState(new Set());
   const [anchor, setAnchor] = useState(null); // {r, c} for shift-click / drag
   const dragging = useRef(false);
+  const canvasRef = useRef(null);
+  const [canvasWidth, setCanvasWidth] = useState(1200);
+  const [zoom, setZoom] = useState('fit');
+  useEffect(() => {
+    const el = canvasRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(([e]) => setCanvasWidth(e.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const [area, setArea] = useState('');
   const [rename, setRename] = useState('');
   const [saving, setSaving] = useState(false);
@@ -296,6 +312,18 @@ export default function BuildingDesigner({ tower: startTower, preset, onClose, o
   const clashes = flats.length - toCreate.length;
   const counts = FLAT_TYPES.map((t) => [t, toCreate.filter((x) => x.c.type === t.id).length]).filter(([, n]) => n);
   const maxCells = floors.reduce((m, f) => Math.max(m, f.cells.length), 0);
+  const widestFloor = Math.max(maxCells, ...existingFloors.map((f) => f.units.length), 1);
+  // Room left for flats: tower padding (32), floor number column + gap (56), floor buttons (~96).
+  const fitCell = Math.floor((canvasWidth - 184) / widestFloor) - 8;
+  const cellSize = zoom === 'fit' ? Math.max(MIN_CELL, Math.min(MAX_FIT_CELL, fitCell)) : zoom;
+  const density = cellSize >= 78 ? 'full' : cellSize >= 58 ? 'compact' : 'mini';
+  const zoomBy = (dir) => setZoom(() => {
+    const next = dir > 0 ? ZOOM_STEPS.find((z) => z > cellSize) : [...ZOOM_STEPS].reverse().find((z) => z < cellSize);
+    return next ?? cellSize;
+  });
+  const prefix = setup.style === 'code' ? `${tCode}-` : setup.style === 'codeplain' ? tCode : '';
+  /** Small boxes show the number without the tower code (RR1-1001 -> 1001); the tooltip has the full number. */
+  const shortNo = (n) => (density === 'mini' && prefix && n?.startsWith(prefix) ? n.slice(prefix.length) : n);
 
   const create = async () => {
     setError(null);
@@ -335,16 +363,30 @@ export default function BuildingDesigner({ tower: startTower, preset, onClose, o
   const selStatus = selected.length && selected.every((c) => c.status === selected[0].status) ? selected[0].status : null;
   const selType = selected.length && selected.every((c) => c.type === selected[0].type) ? selected[0].type : null;
 
+  const floorsToCreate = new Set(toCreate.map((x) => x.floor)).size;
+  const createButton = (
+    <button type="button" className="btn primary" disabled={saving || !toCreate.length} onClick={create}>
+      {saving ? <><BtnSpinner /> Creating…</> : <><Check size={16} /> {isNew ? `Create tower & ${toCreate.length} flats` : `Create ${toCreate.length} flats`}</>}
+    </button>
+  );
+
   return (
     <div className="designer" role="dialog" aria-label="Building designer">
       <header className="designer-head">
         <span className="designer-logo"><Building2 size={18} /></span>
-        <div className="grow">
+        <div className="designer-title">
           <h2>{isNew ? 'Design a new building' : givenTower.name}</h2>
-          <div className="muted small">Select flats like seats: click, drag or shift-click. Nothing is saved until you create.</div>
+          <div className="muted small">Nothing is saved until you press Create.</div>
         </div>
-        <button className="btn ghost sm" onClick={undo} disabled={!history.length} title="Undo (Ctrl/⌘ Z)"><Undo2 size={15} /> Undo</button>
-        <button className="icon-btn" onClick={close} aria-label="Close"><X size={18} /></button>
+        <div className="designer-actions">
+          <div className="designer-total">
+            <b>{toCreate.length}</b> new flat{toCreate.length === 1 ? '' : 's'} · <b>{floorsToCreate}</b> floor{floorsToCreate === 1 ? '' : 's'}
+            {clashes > 0 && <span className="muted"> · {clashes} already exist</span>}
+          </div>
+          <button type="button" className="btn ghost" onClick={undo} disabled={!history.length} title="Undo (Ctrl/⌘ Z)"><Undo2 size={15} /> Undo</button>
+          <button type="button" className="btn" onClick={close}>Cancel</button>
+          {createButton}
+        </div>
       </header>
 
       <div className="designer-body">
@@ -427,14 +469,29 @@ export default function BuildingDesigner({ tower: startTower, preset, onClose, o
           </section>
 
           <section className="designer-tips muted small">
-            <p><MousePointerSquareDashed size={13} /> Drag to select a block. Click a floor number for the floor, a letter for the whole stack.</p>
-            <p><CopyPlus size={13} /> Design one floor, then <b>Copy up</b> to repeat it above.</p>
-            <p><Trash2 size={13} /> Hover a flat and press × to remove it, or press Delete.</p>
+            <p><CopyPlus size={13} /><span>Design one floor, then hover it and press the copy icon on its right to repeat it on every floor above.</span></p>
+            <p><Trash2 size={13} /><span>Hover a flat and press × to remove it, or select flats and press Delete.</span></p>
           </section>
         </aside>
 
-        <main className="designer-canvas">
+        <main className={`designer-canvas d-${density}`} ref={canvasRef} style={{ '--cell': `${cellSize}px` }}>
           {error && <div className="error-box">{error}</div>}
+          <div className="canvas-toolbar">
+            <div className="legend-row">
+                {FLAT_TYPES.map((t) => <span key={t.id} className="legend-item"><i style={{ background: t.color }} />{t.label}</span>)}
+                <span className="legend-item"><i className="li-uc" />Under construction</span>
+                {existing.length > 0 && Object.entries(OCCUPANCY).map(([k, o]) => (
+                  <span key={k} className="legend-item"><i style={{ background: o.color, borderRadius: '50%' }} />{o.label}</span>
+                ))}
+              </div>
+            <div className="zoom-ctl" role="group" aria-label="Zoom">
+              <button type="button" onClick={() => zoomBy(-1)} disabled={cellSize <= ZOOM_STEPS[0]} title="Smaller flats"><ZoomOut size={15} /></button>
+              <button type="button" className={zoom === 'fit' ? 'active' : ''} onClick={() => setZoom('fit')} title="Fit the widest floor on screen">
+                <Maximize2 size={13} /> Fit
+              </button>
+              <button type="button" onClick={() => zoomBy(1)} disabled={cellSize >= ZOOM_STEPS.at(-1)} title="Bigger flats"><ZoomIn size={15} /></button>
+            </div>
+          </div>
           {existing === null ? <div className="muted">Loading the tower…</div> : (
             <div className="canvas-inner">
               {existing.length > 0 && (
@@ -443,13 +500,6 @@ export default function BuildingDesigner({ tower: startTower, preset, onClose, o
                   floors and are not changed here. New flats with a number that already exists are shown faded and skipped.
                 </div>
               )}
-              <div className="legend-row">
-                {FLAT_TYPES.map((t) => <span key={t.id} className="legend-item"><i style={{ background: t.color }} />{t.label}</span>)}
-                <span className="legend-item"><i className="li-uc" />Under construction</span>
-                {existing.length > 0 && Object.entries(OCCUPANCY).map(([k, o]) => (
-                  <span key={k} className="legend-item"><i style={{ background: o.color, borderRadius: '50%' }} />{o.label}</span>
-                ))}
-              </div>
 
               <div className="tower-view">
                 <div className="tower-roof">
@@ -458,17 +508,17 @@ export default function BuildingDesigner({ tower: startTower, preset, onClose, o
                   <button type="button" className="btn sm roof-btn" onClick={addFloorOnTop}><ArrowUpToLine size={13} /> Add floor</button>
                 </div>
                 <div className="tower-cols" style={{ gridTemplateColumns: `48px repeat(${maxCells}, var(--cell))` }}>
-                  <span />
+                  <span className="floor-tag-wrap" />
                   {Array.from({ length: maxCells }, (_, c) => (
                     <div key={c} className="col-head" title="Select this stack on every floor">
-                      <button type="button" className="col-select" onClick={() => selectColumn(c)}>{String.fromCharCode(65 + (c % 26))}</button>
+                      <button type="button" className="col-select" onClick={() => selectColumn(c)}>{colName(c)}</button>
                     </div>
                   ))}
                 </div>
                 {floors.map((f, r) => (
                   <div className="tower-floor" key={`${f.floor}-${r}`}>
                     <div className="floor-cells" style={{ gridTemplateColumns: `48px repeat(${maxCells}, var(--cell))` }}>
-                      <button type="button" className="floor-tag" title="Select this floor" onClick={() => selectRow(r)}>{f.floor === 0 ? 'G' : f.floor}</button>
+                      <div className="floor-tag-wrap"><button type="button" className="floor-tag" title="Select this floor" onClick={() => selectRow(r)}>{f.floor === 0 ? 'G' : f.floor}</button></div>
                       {Array.from({ length: maxCells }, (_, c) => {
                         const cell = f.cells[c];
                         if (!cell) return <span key={c} />;
@@ -482,8 +532,8 @@ export default function BuildingDesigner({ tower: startTower, preset, onClose, o
                             style={{ '--seat': t.color }} role="button" tabIndex={-1}
                             title={`${number} · ${t.label}${cell.area ? ` · ${cell.area} sq ft` : ''} · ${st.label}${exists ? ' · already exists' : ''}`}
                             onMouseDown={(e) => onCellDown(e, r, c)} onMouseEnter={() => onCellEnter(r, c)}>
-                            <span className="seat-no">{number}</span>
-                            <span className="seat-meta"><i />{t.short}{cell.area ? ` · ${cell.area}` : ''}</span>
+                            <span className="seat-no">{shortNo(number)}</span>
+                            <span className="seat-meta"><i />{t.short}{cell.area && density === 'full' ? ` · ${cell.area}` : ''}</span>
                             {cell.status !== 'ready' && cell.status && <span className="seat-flag"><st.icon size={11} /></span>}
                             <button type="button" className="seat-x" title="Remove this flat"
                               onMouseDown={(e) => { e.stopPropagation(); e.preventDefault(); removeCells(new Set([cell.id])); }}>
@@ -508,7 +558,7 @@ export default function BuildingDesigner({ tower: startTower, preset, onClose, o
                     {existingFloors.map(({ floor, units }) => (
                       <div className="tower-floor existing" key={`x${floor}`}>
                         <div className="floor-cells" style={{ gridTemplateColumns: `48px repeat(${Math.max(maxCells, units.length)}, var(--cell))` }}>
-                          <span className="floor-tag static">{floor === 0 ? 'G' : floor}</span>
+                          <div className="floor-tag-wrap"><span className="floor-tag static">{floor === 0 ? 'G' : floor}</span></div>
                           {units.map((u) => {
                             const t = typeOfUnit(u);
                             const occ = occOf(u);
@@ -517,7 +567,7 @@ export default function BuildingDesigner({ tower: startTower, preset, onClose, o
                             return (
                               <div key={u.id} className={`seat locked occ-${occ} st-${u.status || 'ready'}`} style={{ '--seat': t.color, '--occ': OCCUPANCY[occ].color }}
                                 title={[`${u.number} · ${t.label}${u.area_sqft ? ` · ${u.area_sqft} sq ft` : ''}`, st.label, OCCUPANCY[occ].label, ...names].join('\n')}>
-                                <span className="seat-no">{u.number}</span>
+                                <span className="seat-no">{shortNo(u.number)}</span>
                                 <span className="seat-meta"><i />{t.short} · {OCCUPANCY[occ].short || OCCUPANCY[occ].label}</span>
                                 {u.status && u.status !== 'ready' && <span className="seat-flag"><st.icon size={11} /></span>}
                               </div>
@@ -562,15 +612,16 @@ export default function BuildingDesigner({ tower: startTower, preset, onClose, o
               </div>
             </div>
             <div className="dock-group">
-              <div className="inline-field">
+              <div className="inline-field" title="Flat size in square feet">
                 <Ruler size={14} />
-                <input type="number" min="1" placeholder="Sq ft" value={area} onChange={(e) => setArea(e.target.value)}
+                <span className="small">Size</span>
+                <input type="number" min="1" placeholder="sq ft" value={area} onChange={(e) => setArea(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && applyArea()} />
-                <button type="button" onClick={applyArea}>Set</button>
+                <button type="button" onClick={applyArea}>Apply</button>
               </div>
               {oneSelected && (
                 <div className="inline-field">
-                  <span className="small muted">No.</span>
+                  <span className="small">Flat no.</span>
                   <input type="text" value={rename} onChange={(e) => setRename(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && applyRename()} />
                   <button type="button" onClick={applyRename}>Rename</button>
                 </div>
@@ -582,19 +633,9 @@ export default function BuildingDesigner({ tower: startTower, preset, onClose, o
             </div>
           </div>
         ) : (
-          <div className="dock summary">
-            <div className="grow">
-              <div className="sum-main"><b>{toCreate.length}</b> new flat{toCreate.length === 1 ? '' : 's'} on <b>{new Set(toCreate.map((x) => x.floor)).size}</b> floor{new Set(toCreate.map((x) => x.floor)).size === 1 ? '' : 's'}</div>
-              <div className="sum-mix">
-                {counts.map(([t, n]) => <span key={t.id}><i style={{ background: t.color }} />{n} {t.short}</span>)}
-                {statusCounts.filter(([x]) => x.id !== 'ready').map(([x, n]) => <span key={x.id}><x.icon size={12} />{n} {x.label.toLowerCase()}</span>)}
-                {clashes > 0 && <span className="muted">{clashes} already exist</span>}
-              </div>
-            </div>
-            <button type="button" className="btn ghost" onClick={close}>Cancel</button>
-            <button type="button" className="btn primary" disabled={saving || !toCreate.length} onClick={create}>
-              {saving ? <><BtnSpinner /> Creating…</> : <><Check size={16} /> {isNew ? `Create tower & ${toCreate.length} flats` : `Create ${toCreate.length} flats`}</>}
-            </button>
+          <div className="dock hint">
+            <MousePointerSquareDashed size={16} />
+            <span>Click a flat to change its type, size or status. Drag to select many, click a floor number for the whole floor or a letter for the whole stack.</span>
           </div>
         )}
       </footer>

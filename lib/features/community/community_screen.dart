@@ -24,6 +24,7 @@ class CommunityScreen extends ConsumerWidget {
       (Icons.campaign_rounded, 'Notice board', context.scheme.primary, Routes.notices),
       (Icons.how_to_vote_rounded, 'Polls & surveys', const Color(0xFF7C3AED), Routes.polls),
       (Icons.celebration_rounded, 'Events', const Color(0xFFDB2777), Routes.events),
+      (Icons.event_available_rounded, 'Book amenities', const Color(0xFF2563EB), Routes.amenities),
       if (settings['allow_forum'] != false) (Icons.forum_rounded, 'Forum', const Color(0xFF0EA5A4), Routes.forum),
       (Icons.people_alt_rounded, 'Residents', const Color(0xFF0891B2), Routes.directory),
       (Icons.engineering_rounded, 'Staff', const Color(0xFFCA8A04), '${Routes.directory}?tab=staff'),

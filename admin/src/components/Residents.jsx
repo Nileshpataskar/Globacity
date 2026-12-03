@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { api } from '../api.js';
 import { F, leaseBadge, roleLabel } from '../resources.js';
 import { Badge, BtnSpinner, useSession } from '../session.jsx';
+import { confirmDialog } from './ConfirmDialog.jsx';
 
 /** How each "can replace" conflict is offered: [keep-both button, replace button, replace hint]. */
 const CHOICES = {
@@ -72,7 +73,11 @@ function ApproveBox({ item, onDone }) {
       const what = item.role === 'owner'
         ? `Transfer ownership of ${item.unit_label} to ${name}?`
         : `End the current tenancy of ${item.unit_label} and approve ${name}?`;
-      if (!window.confirm(`${what}\n\n${who} and their family will be moved out of the flat and notified.`)) return;
+      const ok = await confirmDialog({
+        title: what, tone: 'warning', confirmLabel: item.role === 'owner' ? 'Transfer ownership' : 'End tenancy and approve',
+        message: `${who} and their family will be moved out of the flat and notified.`,
+      });
+      if (!ok) return;
     }
     setBusy(replace ? 'replace' : 'keep');
     setError(null);

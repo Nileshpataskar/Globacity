@@ -6,6 +6,7 @@ import { BtnSpinner, ROLE_LABELS, useSession } from '../session.jsx';
 import DataTable from './DataTable.jsx';
 import PhoneInput, { phoneProblem } from './PhoneInput.jsx';
 import { Drawer } from './ResourcePage.jsx';
+import { confirmDialog } from './ConfirmDialog.jsx';
 
 /** Dashboard roles a platform admin can grant, with what each one may do. */
 const ROLES = [
@@ -122,7 +123,7 @@ export default function Admins() {
           <div className="empty">
             <div className="empty-ic"><UserCog size={28} /></div>
             <h3>{query ? 'No admins match your search' : scopeId ? `No admins for ${community?.name} yet` : 'No admins yet'}</h3>
-            <button className="btn primary" style={{ marginTop: 10 }} onClick={() => setDrawer({ mode: 'create' })}><Plus size={15} /> Add admin</button>
+            {!query && <p className="muted">Use <b>Add admin</b> above to give someone access.</p>}
           </div>
         )} />
 
@@ -202,7 +203,11 @@ function AdminForm({ item, isMe, onSaved, onCancel }) {
   };
 
   const remove = async () => {
-    if (!window.confirm(`Remove all dashboard access for ${item.full_name || item.phone}? Their resident or guard roles stay.`)) return;
+    const ok = await confirmDialog({
+      title: `Remove dashboard access for ${item.full_name || item.phone}?`, tone: 'danger', confirmLabel: 'Remove access',
+      message: 'They are signed out of the dashboard. Their resident or guard roles stay.',
+    });
+    if (!ok) return;
     setBusy('delete');
     try {
       await api.del(`/platform/admins/${item.id}/`);

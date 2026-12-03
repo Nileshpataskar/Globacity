@@ -3,9 +3,9 @@ import { Building2, Check, Minus, Plus, Trash2, X } from 'lucide-react';
 import { api } from '../api.js';
 import { F } from '../resources.js';
 import { Spinner, useSession, BtnSpinner } from '../session.jsx';
+import { confirmDialog } from './ConfirmDialog.jsx';
 
 const pad2 = (n) => String(n).padStart(2, '0');
-const CORE_LABEL = { lift: 'Lift', stairs: 'Stairs', duct: 'Duct', void: '' };
 
 /** Numbering styles. `make(floor, index, code)` builds a flat number. */
 export const NUMBERING = [
@@ -118,18 +118,10 @@ function ExistingPlan({ tower, units, occupancy, notify, onChanged, onAdd }) {
       if (!byFloor.has(f)) byFloor.set(f, []);
       byFloor.get(f).push(u);
     }
-    // The designer's saved floor plan puts flats, lifts and stairs in their real positions.
-    const plan = new Map((tower.layout?.floors || []).map((f) => [f.floor, f.cells]));
-    return [...new Set([...byFloor.keys(), ...plan.keys()])].sort((a, b) => b - a).map((floor) => {
-      const list = (byFloor.get(floor) || []).sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true }));
-      const cells = plan.get(floor);
-      if (!cells) return { floor, flats: list };
-      const byNumber = new Map(list.map((u) => [u.number, u]));
-      const placed = cells.map((c) => (c.k ? { core: c.k } : byNumber.get(c.n))).filter(Boolean);
-      const used = new Set(placed.filter((x) => x.id).map((x) => x.id));
-      return { floor, flats: [...placed, ...list.filter((u) => !used.has(u.id))] };
-    }).filter((f) => f.flats.some((x) => x.id));
-  }, [units, tower.layout]);
+    return [...byFloor.keys()].sort((a, b) => b - a).map((floor) => ({
+      floor, flats: byFloor.get(floor).sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true })),
+    }));
+  }, [units]);
 
   if (!units.length) {
     return (
@@ -150,8 +142,14 @@ function ExistingPlan({ tower, units, occupancy, notify, onChanged, onAdd }) {
   const occupiedSelected = [...selected].filter((id) => occupancy[id]).length;
 
   const del = async () => {
-    const extra = occupiedSelected ? `\n\n${occupiedSelected} of them have residents or pending requests, which will be removed too.` : '';
-    if (!window.confirm(`Delete ${selected.size} flat${selected.size === 1 ? '' : 's'} from ${tower.name}?${extra}`)) return;
+    const n = selected.size;
+    const ok = await confirmDialog({
+      title: `Delete ${n} flat${n === 1 ? '' : 's'} from ${tower.name}?`, tone: 'danger', confirmLabel: `Delete ${n} flat${n === 1 ? '' : 's'}`,
+      message: occupiedSelected
+        ? `${occupiedSelected} of them have residents or pending requests, which will be removed too. This cannot be undone.`
+        : 'This cannot be undone.',
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       const res = await api.post('/manage/units/bulk-delete/', { ids: [...selected] });
@@ -183,16 +181,14 @@ function ExistingPlan({ tower, units, occupancy, notify, onChanged, onAdd }) {
           <div className="floor" key={floor}>
             <div className="floor-no">{floor === 0 ? 'G' : floor}</div>
             <div className="flats">
-              {flats.map((u, i) => (u.core ? (
-                <span key={`core-${i}`} className={`flat core k-${u.core}`} title={CORE_LABEL[u.core]}>{CORE_LABEL[u.core]}</span>
-              ) : (
+              {flats.map((u) => (
                 <button key={u.id} type="button"
                   title={`${u.number} · ${u.status === 'under_construction' ? 'under construction' : u.status === 'unavailable' ? 'not available' : occupancy[u.id] || 'vacant'}`}
                   className={`flat ${occupancy[u.id] === 'approved' ? 'occupied' : occupancy[u.id] || 'vacant'}${u.status && u.status !== 'ready' ? ` st-${u.status}` : ''}${selected.has(u.id) ? ' selected' : ''}`}
                   onClick={() => toggle(u.id)}>
                   {selected.has(u.id) && <Check size={12} />}{u.number}
                 </button>
-              )))}
+              ))}
             </div>
           </div>
         ))}

@@ -4,6 +4,7 @@ import { api, tokens } from '../api.js';
 import { F } from '../resources.js';
 import { useSession, BtnSpinner } from '../session.jsx';
 import DataTable from './DataTable.jsx';
+import { confirmDialog } from './ConfirmDialog.jsx';
 
 /** Groups a base32 secret in fours so it is easy to type into an authenticator app. */
 const groupSecret = (s) => (s || '').replace(/(.{4})/g, '$1 ').trim();
@@ -225,8 +226,10 @@ function SessionsCard() {
         <h2 style={{ flex: 1 }}>Signed-in devices</h2>
         {others.length > 0 && (
           <button className="btn danger sm" disabled={!!busy}
-            onClick={() => window.confirm('Sign out every other device? They will need to sign in again.')
-              && act('others', () => api.post('/me/sessions/sign-out-others/'))}>
+            onClick={async () => (await confirmDialog({
+              title: 'Sign out every other device?', message: 'They will need to sign in again.', tone: 'danger',
+              confirmLabel: 'Sign out others',
+            })) && act('others', () => api.post('/me/sessions/sign-out-others/'))}>
             {busy === 'others' ? <><BtnSpinner /> Signing out…</> : <><LogOut size={14} /> Sign out all other devices</>}
           </button>
         )}

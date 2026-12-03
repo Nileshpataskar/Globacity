@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowUpDown, ArrowUpToLine, BetweenVerticalStart, Building2, Check, ChevronLeft, ChevronRight, CircleCheck, CopyPlus,
-  Footprints, GripVertical, HardHat, Layers,
-  Lock, Minus, MousePointerSquareDashed, Plus, RotateCcw, Ruler, SquareDashed, Trash2, Undo2, Wind, X,
+  ArrowUpToLine, Building2, Check, CircleCheck, CopyPlus, HardHat, Layers,
+  Lock, Minus, MousePointerSquareDashed, Plus, RotateCcw, Ruler, Trash2, Undo2, X,
 } from 'lucide-react';
 import { api } from '../api.js';
 import { BtnSpinner, useSession } from '../session.jsx';
 import { NUMBERING, towerCode } from './QuickAddFlats.jsx';
+import { confirmDialog } from './ConfirmDialog.jsx';
 
 /** Flat types: what a cell is, how it is stored (unit_type + bedrooms) and its colour on the plan. */
 export const FLAT_TYPES = [
@@ -23,17 +23,7 @@ const TYPE = Object.fromEntries(FLAT_TYPES.map((t) => [t.id, t]));
 const MAX_FLOORS = 120;
 const MAX_PER_FLOOR = 30;
 let seq = 0;
-const newCell = (type, extra = {}) => ({ id: `c${++seq}`, type, area: '', gap: false, name: '', status: 'ready', ...extra });
-
-/** Building core: positions that are not flats. They keep their place in the layout and are skipped in numbering. */
-export const CORE = [
-  { id: 'lift', label: 'Lift', icon: ArrowUpDown, hint: 'Lift shaft: joins up through the floors' },
-  { id: 'stairs', label: 'Stairs', icon: Footprints, hint: 'Staircase / fire exit' },
-  { id: 'duct', label: 'Duct', icon: Wind, hint: 'Service shaft, electrical or garbage room' },
-  { id: 'void', label: 'Empty', icon: SquareDashed, hint: 'Corridor, open space or no flat here' },
-];
-const CORE_BY = Object.fromEntries(CORE.map((x) => [x.id, x]));
-const coreOf = (c) => (c.gap ? CORE_BY[c.kind] || CORE_BY.lift : null);
+const newCell = (type, extra = {}) => ({ id: `c${++seq}`, type, area: '', name: '', status: 'ready', ...extra });
 
 /** Flat status: only ready flats can be joined by residents. */
 export const FLAT_STATUS = [
@@ -42,6 +32,21 @@ export const FLAT_STATUS = [
   { id: 'unavailable', label: 'Not available', icon: Lock },
 ];
 const STATUS = Object.fromEntries(FLAT_STATUS.map((x) => [x.id, x]));
+
+/** The flat type of a saved unit (unit_type + bedrooms), for colouring existing flats. */
+const typeOfUnit = (u) => {
+  if (u.unit_type === 'shop') return TYPE.shop;
+  if (u.unit_type === 'office') return TYPE.office;
+  const b = u.bedrooms ?? 2;
+  return b >= 5 ? TYPE.ph : b <= 0 ? TYPE.studio : TYPE[`br${b}`];
+};
+/** Who lives in an existing flat: approved resident > pending request > vacant. */
+const OCCUPANCY = {
+  occupied: { label: 'Occupied', color: 'var(--success)' },
+  pending: { label: 'Request pending', short: 'Pending', color: 'var(--warning)' },
+  vacant: { label: 'Vacant', color: 'var(--muted)' },
+};
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** Fresh layout: floors top → bottom, each a row of cells. The ground floor (G) is added below when chosen. */
 function layout({ from, to, perFloor, ground, type }) {
@@ -56,7 +61,7 @@ function layout({ from, to, perFloor, ground, type }) {
   return floors;
 }
 
-/** Flat numbers from position: gaps (lift, stairs) are skipped; renamed cells keep their own name. */
+/** Flat numbers from position; renamed cells keep their own name. */
 function numberAll(floors, style, code) {
   const make = (NUMBERING.find((n) => n.id === style) || NUMBERING[0]).make;
   const prefix = style === 'code' ? `${code}-` : style === 'codeplain' ? code : '';
@@ -64,7 +69,6 @@ function numberAll(floors, style, code) {
   for (const f of floors) {
     let i = 0;
     for (const c of f.cells) {
-      if (c.gap) continue;
       i += 1;
       out[c.id] = c.name || (f.floor === 0 ? `${prefix}G${String(i).padStart(2, '0')}` : make(f.floor, i, code));
     }
@@ -74,7 +78,7 @@ function numberAll(floors, style, code) {
 
 /**
  * Full-screen building designer, like picking seats: build the floors, select flats (click, drag, shift-click,
- * whole floor or whole stack), set their type and size, mark lifts / stairs, then create everything at once.
+ * whole floor or whole stack), set their type, size and status, then create everything at once.
  * `tower` = add to an existing tower; null = design a new tower.
  */
 export default function BuildingDesigner({ tower: startTower, preset, onClose, onDone }) {
@@ -86,6 +90,7 @@ export default function BuildingDesigner({ tower: startTower, preset, onClose, o
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [existing, setExisting] = useState(isNew ? [] : null);
+  const [occupancy, setOccupancy] = useState({}); // unit id -> { state, names }
 
   useEffect(() => {
     if (!community) return;
@@ -111,9 +116,21 @@ export default function BuildingDesigner({ tower: startTower, preset, onClose, o
   const tCode = isNew ? (code.trim() || towerCode({ name: name || 'T' })) : towerCode(givenTower);
 
   useEffect(() => {
-    if (isNew) { setExisting([]); return; }
+    if (isNew) { setExisting([]); setOccupancy({}); return; }
     setExisting(null);
-    api.listAll('/manage/units/', { tower: givenTower.id }).then(setExisting).catch((e) => setError(e.message));
+    Promise.all([
+      api.listAll('/manage/units/', { tower: givenTower.id }),
+      api.listAll('/manage/memberships/', { unit__tower: givenTower.id }).catch(() => []),
+    ]).then(([units, members]) => {
+      const occ = {};
+      for (const m of members) {
+        if (m.status !== 'approved' && m.status !== 'pending') continue;
+        const o = (occ[m.unit] ||= { state: 'pending', names: [] });
+        if (m.status === 'approved') { o.state = 'occupied'; if (m.user?.full_name) o.names.push(`${m.user.full_name} (${m.role})`); }
+      }
+      setOccupancy(occ);
+      setExisting(units);
+    }).catch((e) => setError(e.message));
   }, [isNew, givenTower?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Start above the existing flats when adding to a tower that already has some.
@@ -124,6 +141,20 @@ export default function BuildingDesigner({ tower: startTower, preset, onClose, o
   }, [existing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const existingNumbers = useMemo(() => new Set((existing || []).map((u) => u.number)), [existing]);
+  /** Flats already in the tower, by floor (top first): shown under the new floors, read only. */
+  const existingFloors = useMemo(() => {
+    const by = new Map();
+    for (const u of existing || []) {
+      const f = u.floor ?? 0;
+      if (!by.has(f)) by.set(f, []);
+      by.get(f).push(u);
+    }
+    return [...by.keys()].sort((a, b) => b - a).map((floor) => ({
+      floor, units: by.get(floor).sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true })),
+    }));
+  }, [existing]);
+  const occOf = (u) => occupancy[u.id]?.state || 'vacant';
+  const existingCounts = Object.keys(OCCUPANCY).map((k) => [k, (existing || []).filter((u) => occOf(u) === k).length]);
   const numbers = useMemo(() => numberAll(floors, setup.style, tCode), [floors, setup.style, tCode]);
 
   // ---------------------------------------------------------------- editing helpers (with undo)
@@ -142,10 +173,13 @@ export default function BuildingDesigner({ tower: startTower, preset, onClose, o
     });
   }, []);
 
-  function applySetup(patch, force = false) {
+  async function applySetup(patch, force = false) {
     const next = { ...setup, ...patch };
     setSetup(next);
-    if (force || !dirty || window.confirm('Rebuild the layout? Your edits to individual flats will be lost.')) {
+    if (force || !dirty || await confirmDialog({
+      title: 'Rebuild the layout?', message: 'Your edits to individual flats will be lost.', tone: 'warning',
+      confirmLabel: 'Rebuild', cancelLabel: 'Keep my edits',
+    })) {
       setFloors(layout(next));
       setHistory([]);
       setDirty(false);
@@ -218,14 +252,14 @@ export default function BuildingDesigner({ tower: startTower, preset, onClose, o
     if (floors.length >= MAX_FLOORS) return;
     const top = floors[0];
     const floor = top ? Math.max(1, top.floor + 1) : Math.max(1, Number(setup.from) || 1);
-    commit([{ floor, cells: (top?.cells || Array.from({ length: setup.perFloor }, () => ({ type: setup.type, gap: false, area: '' })))
-      .map((c) => newCell(c.type, { gap: c.gap, kind: c.kind, area: c.area, status: c.status || 'ready' })) }, ...floors]);
+    commit([{ floor, cells: (top?.cells || Array.from({ length: setup.perFloor }, () => ({ type: setup.type, area: '' })))
+      .map((c) => newCell(c.type, { area: c.area, status: c.status || 'ready' })) }, ...floors]);
   };
-  /** Copy a floor's layout (types, sizes, lifts / stairs) to every floor above it. */
+  /** Copy a floor's layout (types, sizes, status) to every floor above it. */
   const copyUp = (r) => {
     const src = floors[r];
     commit(floors.map((f, i) => (i < r && f.floor !== 0
-      ? { ...f, cells: src.cells.map((c) => newCell(c.type, { gap: c.gap, kind: c.kind, area: c.area, status: c.status })) } : f)));
+      ? { ...f, cells: src.cells.map((c) => newCell(c.type, { area: c.area, status: c.status })) } : f)));
     notify(`Copied floor ${src.floor === 0 ? 'G' : src.floor} to ${r} floor${r === 1 ? '' : 's'} above`);
   };
 
@@ -235,19 +269,7 @@ export default function BuildingDesigner({ tower: startTower, preset, onClose, o
   const oneSelected = selected.length === 1 ? selected[0] : null;
   useEffect(() => { setRename(oneSelected ? numbers[oneSelected.id] || '' : ''); }, [oneSelected?.id]); // eslint-disable-line
 
-  const setType = (type) => mapSelected((c) => ({ ...c, type, gap: false }));
-  const setCore = (kind) => mapSelected((c) => ({ ...c, gap: !!kind, kind: kind || null }));
-  /** Insert a lift / stair core at a position on every floor (e.g. a lift between flats B and C). */
-  const [corePos, setCorePos] = useState(1);
-  const insertCore = (kind) => {
-    const at = Math.max(0, Math.min(Number(corePos), maxCells));
-    commit(floors.map((f) => {
-      const cells = [...f.cells];
-      cells.splice(Math.min(at, cells.length), 0, newCell(setup.type, { gap: true, kind }));
-      return { ...f, cells: cells.slice(0, MAX_PER_FLOOR) };
-    }));
-    notify(`${CORE_BY[kind].label} added on every floor`);
-  };
+  const setType = (type) => mapSelected((c) => ({ ...c, type }));
   const setStatus = (status) => mapSelected((c) => ({ ...c, status }));
   /** Remove flats from the layout (empty floors disappear). */
   const removeCells = (ids) => {
@@ -269,40 +291,11 @@ export default function BuildingDesigner({ tower: startTower, preset, onClose, o
 
   // ---------------------------------------------------------------- totals and create
 
-  const flats = floors.flatMap((f) => f.cells.filter((c) => !c.gap).map((c) => ({ c, floor: f.floor, number: numbers[c.id] })));
+  const flats = floors.flatMap((f) => f.cells.map((c) => ({ c, floor: f.floor, number: numbers[c.id] })));
   const toCreate = flats.filter((x) => !existingNumbers.has(x.number));
   const clashes = flats.length - toCreate.length;
   const counts = FLAT_TYPES.map((t) => [t, toCreate.filter((x) => x.c.type === t.id).length]).filter(([, n]) => n);
   const maxCells = floors.reduce((m, f) => Math.max(m, f.cells.length), 0);
-  /** Lifts / staircases = columns that hold that core on at least one floor. */
-  const coreColumns = (kind) => new Set(floors.flatMap((f) => f.cells.map((c, i) => (c.gap && (c.kind || 'lift') === kind ? i : -1)))
-    .filter((i) => i >= 0)).size;
-  const lifts = coreColumns('lift');
-  const stairs = coreColumns('stairs');
-
-  /** What each column is when every floor has the same core there (a lift shaft, a staircase…); null for flats. */
-  const columnCore = Array.from({ length: maxCells }, (_, c) => {
-    const cells = floors.map((f) => f.cells[c]).filter(Boolean);
-    if (!cells.length || !cells.every((x) => x.gap)) return null;
-    const k = cells[0].kind || 'lift';
-    return cells.every((x) => (x.kind || 'lift') === k) ? k : null;
-  });
-  const coreCols = columnCore.map((k, i) => (k ? { k, i } : null)).filter(Boolean);
-  /** Move a whole column (all floors) to another position, e.g. drag the lift shaft between other flats. */
-  const moveColumn = (from, to) => {
-    if (from === to || from == null) return;
-    commit(floors.map((f) => {
-      if (from >= f.cells.length) return f;
-      const cells = [...f.cells];
-      const [x] = cells.splice(from, 1);
-      cells.splice(Math.min(to, cells.length), 0, x);
-      return { ...f, cells };
-    }));
-  };
-  const removeColumn = (c) => commit(floors.map((f) => ({ ...f, cells: f.cells.filter((_, i) => i !== c) })).filter((f) => f.cells.length));
-  const removeAllCores = () => commit(floors.map((f) => ({ ...f, cells: f.cells.filter((x) => !x.gap) })).filter((f) => f.cells.length));
-  const [dragCol, setDragCol] = useState(null);
-  const [dropCol, setDropCol] = useState(null);
 
   const create = async () => {
     setError(null);
@@ -313,18 +306,13 @@ export default function BuildingDesigner({ tower: startTower, preset, onClose, o
       let tower = givenTower;
       const top = toCreate.reduce((m, x) => Math.max(m, x.floor), 0);
       if (isNew) {
-        tower = await api.post('/manage/towers/', { community: community.id, name: name.trim(), code: code.trim(), floors: top,
-          ...(lifts ? { lifts } : {}) });
+        tower = await api.post('/manage/towers/', { community: community.id, name: name.trim(), code: code.trim(), floors: top });
       }
       const units = toCreate.map(({ c, floor, number }) => ({
         number, floor, unit_type: TYPE[c.type].unit_type, bedrooms: TYPE[c.type].bedrooms, status: c.status || 'ready',
         ...(c.area ? { area_sqft: Number(c.area) } : {}),
       }));
       const res = await api.post(`/manage/towers/${tower.id}/bulk-units/`, { units });
-      // Save the floor plan (where lifts, stairs and ducts are) so the building plan shows it later.
-      const designed = floors.map((f) => ({ floor: f.floor, cells: f.cells.map((c) => (c.gap ? { k: c.kind || 'lift' } : { n: numbers[c.id] })) }));
-      const kept = (tower.layout?.floors || []).filter((f) => !designed.some((d) => d.floor === f.floor));
-      await api.patch(`/manage/towers/${tower.id}/`, { layout: { floors: [...kept, ...designed] }, ...(lifts ? { lifts } : {}) });
       notify(`${tower.name}: ${res.created} flats created${res.skipped ? `, ${res.skipped} already existed` : ''}`);
       onDone?.(tower);
     } catch (e) {
@@ -333,8 +321,11 @@ export default function BuildingDesigner({ tower: startTower, preset, onClose, o
     }
   };
 
-  const close = () => {
-    if (dirty && !window.confirm('Close the designer? Nothing has been created yet.')) return;
+  const close = async () => {
+    if (dirty && !(await confirmDialog({
+      title: 'Discard this design?', message: 'Nothing has been created yet. Your layout will be lost.', tone: 'warning',
+      confirmLabel: 'Discard', cancelLabel: 'Keep designing',
+    }))) return;
     onClose();
   };
 
@@ -407,45 +398,24 @@ export default function BuildingDesigner({ tower: startTower, preset, onClose, o
             {dirty && <button type="button" className="btn ghost sm" style={{ marginTop: 10 }} onClick={() => applySetup({})}><RotateCcw size={14} /> Start over from these settings</button>}
           </section>
 
-          <section className="side-card">
-            <h4>Lifts &amp; stairs</h4>
-            <p className="muted small" style={{ margin: '0 0 10px' }}>Add a core on every floor, between flats. Numbers skip it.</p>
-            <div className="core-insert">
-              <label className="small muted">Before column</label>
-              <select value={corePos} onChange={(e) => setCorePos(e.target.value)}>
-                {Array.from({ length: maxCells + 1 }, (_, i) => (
-                  <option key={i} value={i}>{i === maxCells ? 'At the end' : `${String.fromCharCode(65 + (i % 26))}${i === 0 ? ' (start)' : ''}`}</option>
+          {existing?.length > 0 && (
+            <section className="side-card">
+              <h4>Already built</h4>
+              <div className="mix">
+                <div className="mix-row"><Building2 size={13} />Flats<b>{existing.length}</b></div>
+                {existingCounts.map(([k, n]) => (
+                  <div key={k} className="mix-row"><i style={{ background: OCCUPANCY[k].color, borderRadius: '50%' }} />{OCCUPANCY[k].label}<b>{n}</b></div>
                 ))}
-              </select>
-            </div>
-            <div className="core-buttons">
-              {CORE.slice(0, 3).map((x) => (
-                <button key={x.id} type="button" className={`core-btn k-${x.id}`} onClick={() => insertCore(x.id)} title={x.hint}>
-                  <x.icon size={15} /> {x.label}
-                </button>
-              ))}
-            </div>
-            {coreCols.length > 0 && (
-              <div className="core-list">
-                {coreCols.map(({ k, i }) => {
-                  const Icon = CORE_BY[k].icon;
-                  return (
-                    <div key={i} className={`core-row k-${k}`}>
-                      <span className="core-chip"><Icon size={13} /></span>
-                      <span className="grow">{CORE_BY[k].label} <span className="muted">· column {String.fromCharCode(65 + (i % 26))}</span></span>
-                      <button type="button" className="icon-btn sm" disabled={i === 0} onClick={() => moveColumn(i, i - 1)} title="Move left"><ChevronLeft size={14} /></button>
-                      <button type="button" className="icon-btn sm" disabled={i === maxCells - 1} onClick={() => moveColumn(i, i + 1)} title="Move right"><ChevronRight size={14} /></button>
-                      <button type="button" className="icon-btn sm danger" onClick={() => removeColumn(i)} title="Remove from every floor"><Trash2 size={13} /></button>
-                    </div>
-                  );
+                {FLAT_STATUS.filter((x) => x.id !== 'ready').map((x) => {
+                  const n = existing.filter((u) => u.status === x.id).length;
+                  return n ? <div key={x.id} className="mix-row"><x.icon size={13} />{x.label}<b>{n}</b></div> : null;
                 })}
-                <button type="button" className="btn ghost sm" style={{ marginTop: 4 }} onClick={removeAllCores}><Trash2 size={13} /> Remove all lifts, stairs &amp; ducts</button>
               </div>
-            )}
-          </section>
+            </section>
+          )}
 
           <section className="side-card">
-            <h4>This building</h4>
+            <h4>{existing?.length ? 'New flats' : 'This building'}</h4>
             <div className="mix">
               {counts.length ? counts.map(([t, n]) => (
                 <div key={t.id} className="mix-row"><i style={{ background: t.color }} />{t.label}<b>{n}</b></div>
@@ -453,15 +423,12 @@ export default function BuildingDesigner({ tower: startTower, preset, onClose, o
               {statusCounts.filter(([x]) => x.id !== 'ready').map(([x, n]) => (
                 <div key={x.id} className="mix-row"><x.icon size={13} />{x.label}<b>{n}</b></div>
               ))}
-              {lifts > 0 && <div className="mix-row"><ArrowUpDown size={13} />Lifts<b>{lifts}</b></div>}
-              {stairs > 0 && <div className="mix-row"><Footprints size={13} />Staircases<b>{stairs}</b></div>}
             </div>
           </section>
 
           <section className="designer-tips muted small">
             <p><MousePointerSquareDashed size={13} /> Drag to select a block. Click a floor number for the floor, a letter for the whole stack.</p>
             <p><CopyPlus size={13} /> Design one floor, then <b>Copy up</b> to repeat it above.</p>
-            <p><BetweenVerticalStart size={13} /> Add a lift or stairs core on every floor from <b>Lifts &amp; stairs</b>, or select cells and mark them.</p>
             <p><Trash2 size={13} /> Hover a flat and press × to remove it, or press Delete.</p>
           </section>
         </aside>
@@ -471,40 +438,32 @@ export default function BuildingDesigner({ tower: startTower, preset, onClose, o
           {existing === null ? <div className="muted">Loading the tower…</div> : (
             <div className="canvas-inner">
               {existing.length > 0 && (
-                <div className="info-box">{givenTower.name} already has {existing.length} flats. Matching numbers are shown faded and skipped.</div>
+                <div className="info-box">
+                  {givenTower.name} already has {plural(existing.length, 'flat')} ({existingCounts[0][1]} occupied). They are shown below the new
+                  floors and are not changed here. New flats with a number that already exists are shown faded and skipped.
+                </div>
               )}
               <div className="legend-row">
                 {FLAT_TYPES.map((t) => <span key={t.id} className="legend-item"><i style={{ background: t.color }} />{t.label}</span>)}
-                {CORE.map((x) => <span key={x.id} className="legend-item"><i className={`li-core k-${x.id}`} />{x.label}</span>)}
                 <span className="legend-item"><i className="li-uc" />Under construction</span>
+                {existing.length > 0 && Object.entries(OCCUPANCY).map(([k, o]) => (
+                  <span key={k} className="legend-item"><i style={{ background: o.color, borderRadius: '50%' }} />{o.label}</span>
+                ))}
               </div>
 
               <div className="tower-view">
                 <div className="tower-roof">
                   <span className="roof-name"><Layers size={15} /> {isNew ? (name || 'New tower') : givenTower.name}</span>
-                  <span className="muted small">{floors.length} floors · {flats.length} flats</span>
+                  <span className="muted small">{plural(floors.length, existing.length ? 'new floor' : 'floor')} · {plural(flats.length, existing.length ? 'new flat' : 'flat')}{existing.length ? ` · ${plural(existing.length, 'existing flat')}` : ''}</span>
                   <button type="button" className="btn sm roof-btn" onClick={addFloorOnTop}><ArrowUpToLine size={13} /> Add floor</button>
                 </div>
                 <div className="tower-cols" style={{ gridTemplateColumns: `48px repeat(${maxCells}, var(--cell))` }}>
                   <span />
-                  {Array.from({ length: maxCells }, (_, c) => {
-                    const k = columnCore[c];
-                    const Icon = k ? CORE_BY[k].icon : null;
-                    return (
-                      <div key={c} className={`col-head${k ? ` is-core k-${k}` : ''}${dropCol === c && dragCol !== c ? ' drop' : ''}${dragCol === c ? ' dragging' : ''}`}
-                        draggable onDragStart={(e) => { setDragCol(c); e.dataTransfer.effectAllowed = 'move'; }}
-                        onDragOver={(e) => { e.preventDefault(); setDropCol(c); }} onDragLeave={() => setDropCol(null)}
-                        onDrop={(e) => { e.preventDefault(); moveColumn(dragCol, c); setDragCol(null); setDropCol(null); }}
-                        onDragEnd={() => { setDragCol(null); setDropCol(null); }}
-                        title={k ? `${CORE_BY[k].label} on every floor: drag to move, × to remove` : 'Click to select this stack · drag to move the column'}>
-                        <button type="button" className="col-select" onClick={() => selectColumn(c)}>
-                          <GripVertical size={11} className="grip" />
-                          {Icon ? <Icon size={12} /> : String.fromCharCode(65 + (c % 26))}
-                        </button>
-                        {k && <button type="button" className="col-x" onClick={() => removeColumn(c)} aria-label={`Remove ${CORE_BY[k].label}`}><X size={11} /></button>}
-                      </div>
-                    );
-                  })}
+                  {Array.from({ length: maxCells }, (_, c) => (
+                    <div key={c} className="col-head" title="Select this stack on every floor">
+                      <button type="button" className="col-select" onClick={() => selectColumn(c)}>{String.fromCharCode(65 + (c % 26))}</button>
+                    </div>
+                  ))}
                 </div>
                 {floors.map((f, r) => (
                   <div className="tower-floor" key={`${f.floor}-${r}`}>
@@ -515,29 +474,17 @@ export default function BuildingDesigner({ tower: startTower, preset, onClose, o
                         if (!cell) return <span key={c} />;
                         const t = TYPE[cell.type];
                         const number = numbers[cell.id];
-                        const exists = !cell.gap && existingNumbers.has(number);
-                        const core = coreOf(cell);
-                        // A lift / stairs / duct continues from the floor above: draw one joined shaft.
-                        const above = r > 0 ? floors[r - 1].cells[c] : null;
-                        const below = floors[r + 1]?.cells[c];
-                        const joinUp = core && above?.gap && (above.kind || 'lift') === core.id && core.id !== 'void';
-                        const joinDown = core && below?.gap && (below.kind || 'lift') === core.id && core.id !== 'void';
+                        const exists = existingNumbers.has(number);
                         const st = STATUS[cell.status] || STATUS.ready;
                         return (
                           <div key={cell.id}
-                            className={`seat${core ? ` core k-${core.id}` : ''}${joinUp ? ' join-up' : ''}${joinDown ? ' join-down' : ''}${exists ? ' exists' : ''}${sel.has(cell.id) ? ' on' : ''}${core ? '' : ` st-${cell.status || 'ready'}`}`}
+                            className={`seat${exists ? ' exists' : ''}${sel.has(cell.id) ? ' on' : ''} st-${cell.status || 'ready'}`}
                             style={{ '--seat': t.color }} role="button" tabIndex={-1}
-                            title={core ? `${core.label} · ${core.hint}` : `${number} · ${t.label}${cell.area ? ` · ${cell.area} sq ft` : ''} · ${st.label}${exists ? ' · already exists' : ''}`}
+                            title={`${number} · ${t.label}${cell.area ? ` · ${cell.area} sq ft` : ''} · ${st.label}${exists ? ' · already exists' : ''}`}
                             onMouseDown={(e) => onCellDown(e, r, c)} onMouseEnter={() => onCellEnter(r, c)}>
-                            {core ? (
-                              <span className="core-label">{!joinUp && <><core.icon size={14} /><span>{core.label}</span></>}</span>
-                            ) : (
-                              <>
-                                <span className="seat-no">{number}</span>
-                                <span className="seat-meta"><i />{t.short}{cell.area ? ` · ${cell.area}` : ''}</span>
-                                {cell.status !== 'ready' && cell.status && <span className="seat-flag"><st.icon size={11} /></span>}
-                              </>
-                            )}
+                            <span className="seat-no">{number}</span>
+                            <span className="seat-meta"><i />{t.short}{cell.area ? ` · ${cell.area}` : ''}</span>
+                            {cell.status !== 'ready' && cell.status && <span className="seat-flag"><st.icon size={11} /></span>}
                             <button type="button" className="seat-x" title="Remove this flat"
                               onMouseDown={(e) => { e.stopPropagation(); e.preventDefault(); removeCells(new Set([cell.id])); }}>
                               <X size={11} />
@@ -555,6 +502,32 @@ export default function BuildingDesigner({ tower: startTower, preset, onClose, o
                     </div>
                   </div>
                 ))}
+                {existingFloors.length > 0 && (
+                  <>
+                    <div className="tower-divider"><Lock size={12} /> Already built · read only</div>
+                    {existingFloors.map(({ floor, units }) => (
+                      <div className="tower-floor existing" key={`x${floor}`}>
+                        <div className="floor-cells" style={{ gridTemplateColumns: `48px repeat(${Math.max(maxCells, units.length)}, var(--cell))` }}>
+                          <span className="floor-tag static">{floor === 0 ? 'G' : floor}</span>
+                          {units.map((u) => {
+                            const t = typeOfUnit(u);
+                            const occ = occOf(u);
+                            const st = STATUS[u.status] || STATUS.ready;
+                            const names = occupancy[u.id]?.names || [];
+                            return (
+                              <div key={u.id} className={`seat locked occ-${occ} st-${u.status || 'ready'}`} style={{ '--seat': t.color, '--occ': OCCUPANCY[occ].color }}
+                                title={[`${u.number} · ${t.label}${u.area_sqft ? ` · ${u.area_sqft} sq ft` : ''}`, st.label, OCCUPANCY[occ].label, ...names].join('\n')}>
+                                <span className="seat-no">{u.number}</span>
+                                <span className="seat-meta"><i />{t.short} · {OCCUPANCY[occ].short || OCCUPANCY[occ].label}</span>
+                                {u.status && u.status !== 'ready' && <span className="seat-flag"><st.icon size={11} /></span>}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </>
+                )}
                 <div className="tower-base" />
               </div>
             </div>
@@ -595,7 +568,7 @@ export default function BuildingDesigner({ tower: startTower, preset, onClose, o
                   onKeyDown={(e) => e.key === 'Enter' && applyArea()} />
                 <button type="button" onClick={applyArea}>Set</button>
               </div>
-              {oneSelected && !oneSelected.gap && (
+              {oneSelected && (
                 <div className="inline-field">
                   <span className="small muted">No.</span>
                   <input type="text" value={rename} onChange={(e) => setRename(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && applyRename()} />
@@ -604,13 +577,6 @@ export default function BuildingDesigner({ tower: startTower, preset, onClose, o
               )}
             </div>
             <div className="dock-group end">
-              <div className="seg" title="Not a flat: kept in the layout, skipped in numbering">
-                {CORE.map((x) => (
-                  <button key={x.id} type="button" className={selected.length && selected.every((c) => c.gap && (c.kind || 'lift') === x.id) ? 'active' : ''}
-                    onClick={() => setCore(x.id)} title={x.hint}><x.icon size={13} /> {x.label}</button>
-                ))}
-              </div>
-              {selected.some((c) => c.gap) && <button type="button" className="btn sm" onClick={() => setCore(null)}><RotateCcw size={14} /> Make flats</button>}
               <button type="button" className="btn sm danger" onClick={() => removeCells(sel)}><Trash2 size={14} /> Delete</button>
               <button type="button" className="icon-btn" onClick={() => setSel(new Set())} title="Clear selection (Esc)"><X size={16} /></button>
             </div>
@@ -618,11 +584,9 @@ export default function BuildingDesigner({ tower: startTower, preset, onClose, o
         ) : (
           <div className="dock summary">
             <div className="grow">
-              <div className="sum-main"><b>{toCreate.length}</b> flats on <b>{new Set(toCreate.map((x) => x.floor)).size}</b> floors</div>
+              <div className="sum-main"><b>{toCreate.length}</b> new flat{toCreate.length === 1 ? '' : 's'} on <b>{new Set(toCreate.map((x) => x.floor)).size}</b> floor{new Set(toCreate.map((x) => x.floor)).size === 1 ? '' : 's'}</div>
               <div className="sum-mix">
                 {counts.map(([t, n]) => <span key={t.id}><i style={{ background: t.color }} />{n} {t.short}</span>)}
-                {lifts > 0 && <span><ArrowUpDown size={12} />{lifts} lift{lifts === 1 ? '' : 's'}</span>}
-                {stairs > 0 && <span><Footprints size={12} />{stairs} staircase{stairs === 1 ? '' : 's'}</span>}
                 {statusCounts.filter(([x]) => x.id !== 'ready').map(([x, n]) => <span key={x.id}><x.icon size={12} />{n} {x.label.toLowerCase()}</span>)}
                 {clashes > 0 && <span className="muted">{clashes} already exist</span>}
               </div>

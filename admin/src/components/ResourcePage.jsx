@@ -10,6 +10,7 @@ import Form from './Form.jsx';
 import QuickAddFlats from './QuickAddFlats.jsx';
 import BuildingDesigner from './BuildingDesigner.jsx';
 import { MembershipPanel } from './Residents.jsx';
+import { confirmDialog } from './ConfirmDialog.jsx';
 
 /** Extra detail-drawer sections for some pages (shown between the details and the action buttons). */
 const PANELS = { residents: MembershipPanel };
@@ -115,8 +116,11 @@ function ResourceList({ spec }) {
 
   const bulkDelete = async () => {
     const n = selected.size;
-    const warn = spec.key === 'towers' ? '\n\nDeleting a tower also deletes all its flats and residents.' : '';
-    if (!window.confirm(`Delete ${n} ${n === 1 ? 'item' : 'items'} from ${spec.title}? This cannot be undone.${warn}`)) return;
+    const ok = await confirmDialog({
+      title: `Delete ${n} ${n === 1 ? 'item' : 'items'} from ${spec.title}?`, tone: 'danger', confirmLabel: `Delete ${n}`,
+      message: `This cannot be undone.${spec.key === 'towers' ? ' Deleting a tower also deletes all its flats and residents.' : ''}`,
+    });
+    if (!ok) return;
     setDeleting(true);
     try {
       const res = await api.post(`${spec.path}bulk-delete/`, { ids: [...selected] });
@@ -199,16 +203,24 @@ function ResourceList({ spec }) {
         empty={(
           <div className="empty">
             <div className="empty-ic"><Icon size={28} /></div>
-            <h3>{query || filterIdx || tower ? 'Nothing matches these filters' : 'Nothing here yet'}</h3>
-            {quickAdd && (
-              <button className="btn primary" style={{ marginTop: 10 }} onClick={() => openPlan(selectedTower, 'plan')}>
-                <Zap size={15} /> Quick add flats
-              </button>
-            )}
-            {!quickAdd && canCreate && (
-              <button className="btn primary" style={{ marginTop: 10 }} onClick={() => setDrawer({ mode: 'create' })}>
-                <Plus size={15} /> {spec.createLabel || 'Add'}
-              </button>
+            {query || filterIdx || tower ? (
+              <>
+                <h3>Nothing matches these filters</h3>
+                <button className="btn ghost sm" style={{ marginTop: 8 }}
+                  onClick={() => { setSearch(''); setParams(new URLSearchParams(), { replace: true }); }}>Clear filters</button>
+              </>
+            ) : (
+              <>
+                <h3>No {spec.title.toLowerCase()} yet</h3>
+                {/* The add buttons are in the page header; say which one instead of repeating it here. */}
+                {(quickAdd || canCreate || (spec.key === 'towers' && writable)) && (
+                  <p className="muted">
+                    {spec.key === 'towers' && writable ? <>Use <b>Design a building</b> above to lay out floors and flats in one go.</>
+                      : quickAdd ? <>Use <b>Design flats</b> above to add flats floor by floor.</>
+                        : <>Use <b>{spec.createLabel || 'Add'}</b> above to add the first one.</>}
+                  </p>
+                )}
+              </>
             )}
           </div>
         )} />
@@ -324,7 +336,9 @@ async function performAction(spec, item, action, values, community) {
     const r = action.retryOn;
     const codes = [e.code, ...[].concat(e.data?.code ?? [])];
     if (!r || !codes.includes(r.code)) throw e;
-    if (!window.confirm(r.confirm(e, item))) return CANCELLED;
+    const ok = await confirmDialog({ title: `${action.label}?`, message: r.confirm(e, item), tone: 'warning',
+      confirmLabel: r.confirmLabel || 'Continue anyway' });
+    if (!ok) return CANCELLED;
     return runAction(spec, item, action, { ...values, ...r.body }, community);
   }
 }
@@ -372,9 +386,10 @@ function Detail({ spec, item, canEdit, canDelete, canAct, onEdit, onAction, onDo
       <div className="actions">
         {actions.map((a) => (
           <button key={a.label} className={`btn ${a.tone || 'primary'}`} disabled={busy}
-            onClick={() => {
+            onClick={async () => {
               if (a.fields || a.custom) return onAction(a);
-              if (a.confirm && !window.confirm(a.confirm)) return undefined;
+              if (a.confirm && !(await confirmDialog({ title: a.confirm, confirmLabel: a.label,
+                tone: a.tone === 'danger' ? 'danger' : 'primary' }))) return undefined;
               return run(() => performAction(spec, item, a, {}, community), (res) => successText(a, res, item), a.label);
             }}>
             {busy === a.label && <BtnSpinner />}
@@ -384,11 +399,12 @@ function Detail({ spec, item, canEdit, canDelete, canAct, onEdit, onAction, onDo
         {canEdit && <button className="btn" disabled={busy} onClick={onEdit}><Pencil size={15} /> Edit</button>}
         {canDelete && (
           <button className="btn danger" disabled={busy}
-            onClick={() => {
-              const warn = spec.key === 'towers' ? '\n\nThis also deletes all its flats and residents.' : '';
-              if (window.confirm(`Delete "${spec.titleOf(item)}"? This cannot be undone.${warn}`)) {
-                run(() => api.del(itemUrl(spec, item)), 'Deleted', 'delete');
-              }
+            onClick={async () => {
+              const ok = await confirmDialog({
+                title: `Delete "${spec.titleOf(item)}"?`, tone: 'danger', confirmLabel: 'Delete',
+                message: `This cannot be undone.${spec.key === 'towers' ? ' This also deletes all its flats and residents.' : ''}`,
+              });
+              if (ok) run(() => api.del(itemUrl(spec, item)), 'Deleted', 'delete');
             }}>
             {busy === 'delete' ? <><BtnSpinner /> Deleting…</> : <><Trash2 size={15} /> Delete</>}
           </button>

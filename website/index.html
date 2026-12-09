@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GlobaCity · Your community, on autopilot</title>
+  <meta name="description" content="One system for gated communities. Residents approve visitors and pay bills, guards run the gate, management runs everything from one dashboard." />
+  <meta property="og:title" content="GlobaCity · Your community, on autopilot" />
+  <meta property="og:description" content="Visitors, bills, complaints and bookings for gated communities, in one place." />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script>
+    /* Edit these links before sending the site out. Empty values hide or redirect the matching buttons. */
+    window.SITE = {
+      adminUrl: 'https://globacity-admin.vercel.app',
+      appUrl: '',        // link to install the resident app; empty = "Get the app" goes to the contact section
+      videoUrl: '',      // YouTube / Vimeo embed link or an .mp4 file; empty = "coming soon" frame
+      contactEmail: '',  // e.g. sales@yourcompany.com
+      whatsapp: '',      // digits with country code, e.g. 971501234567
+    };
+  </script>
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <div class="aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+  <div class="grain" aria-hidden="true"></div>
+
+  <header class="nav-wrap">
+    <nav class="nav">
+      <a href="#top" class="logo"><img src="icon.svg" alt="" width="28" height="28" /><span>Globa<b>City</b></span></a>
+      <div class="nav-links">
+        <a href="#product">Product</a>
+        <a href="#features">Features</a>
+        <a href="#how">How it works</a>
+        <a href="#trust">Security</a>
+      </div>
+      <a class="btn btn-sm btn-ghost" data-link="admin" target="_blank" rel="noopener">Admin portal <i>↗</i></a>
+    </nav>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="hero-copy">
+        <span class="pill reveal"><span class="dot"></span>Built for Dubai. Ready for anywhere.</span>
+        <h1 class="reveal">Your community,<br /><em>on autopilot.</em></h1>
+        <p class="lede reveal">One app for residents, one for guards and one dashboard for management. Visitors, bills, complaints and bookings, finally in one place.</p>
+        <div class="cta-row reveal">
+          <a class="btn btn-primary" data-link="admin" target="_blank" rel="noopener">Open admin portal <i>↗</i></a>
+          <a class="btn btn-ghost" data-link="app">Get the app</a>
+        </div>
+        <div class="hero-meta reveal">
+          <span><b>3</b> apps</span><span class="sep"></span>
+          <span><b>1</b> shared system</span><span class="sep"></span>
+          <span><b>Any</b> country</span>
+        </div>
+      </div>
+
+      <div class="hero-visual reveal" aria-hidden="true">
+        <div class="dash-mock">
+          <div class="dash-top"><i></i><i></i><i></i><span>Amal Community · Overview</span></div>
+          <div class="dash-body">
+            <div class="dash-side"><b></b><b class="on"></b><b></b><b></b><b></b><b></b></div>
+            <div class="dash-main">
+              <div class="kpis">
+                <div><small>Collected</small><strong>AED 84.2k</strong></div>
+                <div><small>Open tickets</small><strong>7</strong></div>
+                <div><small>Inside now</small><strong>23</strong></div>
+              </div>
+              <div class="bars"><i style="--h:40%"></i><i style="--h:62%"></i><i style="--h:48%"></i><i style="--h:80%"></i><i style="--h:66%"></i><i style="--h:92%"></i><i style="--h:74%"></i></div>
+              <div class="rows"><b></b><b></b><b></b></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="phone">
+          <div class="notch"></div>
+          <div class="screen">
+            <div class="ph-head"><small>Al Noor · 1204</small><strong>Good evening, Sara</strong></div>
+            <div class="ring">
+              <div class="ring-pulse"></div>
+              <div class="ring-top"><span class="avatar">N</span><div><strong>Noon delivery</strong><small>Main gate · waiting</small></div></div>
+              <div class="ring-actions"><span class="no">Decline</span><span class="gate">Leave at gate</span><span class="yes">Allow</span></div>
+            </div>
+            <div class="ph-tiles">
+              <span><b class="t1"></b>Invite</span><span><b class="t2"></b>Pay</span><span><b class="t3"></b>Help desk</span>
+              <span><b class="t4"></b>Book</span><span><b class="t5"></b>Polls</span><span><b class="t6"></b>SOS</span>
+            </div>
+            <div class="ph-card"><small>Service charge · Q4</small><strong>AED 3,150.00</strong><span>Pay now</span></div>
+          </div>
+        </div>
+
+        <div class="float f1"><span class="ok"></span>Payment received · AED 1,250</div>
+        <div class="float f2"><span class="info"></span>Clubhouse booked · Fri 6 PM</div>
+        <div class="float f3"><span class="warn"></span>Ticket #482 · Lift B resolved</div>
+      </div>
+    </section>
+
+    <!-- Marquee -->
+    <div class="marquee" aria-hidden="true">
+      <div class="track">
+        <span>Visitor approvals</span><span>QR guest passes</span><span>Service charges</span><span>VAT invoices</span>
+        <span>Help desk</span><span>Amenity booking</span><span>Owners' votes</span><span>Notices</span><span>Guard shifts</span>
+        <span>Daily help</span><span>Move in / out</span><span>Audit log</span>
+        <span>Visitor approvals</span><span>QR guest passes</span><span>Service charges</span><span>VAT invoices</span>
+        <span>Help desk</span><span>Amenity booking</span><span>Owners' votes</span><span>Notices</span><span>Guard shifts</span>
+        <span>Daily help</span><span>Move in / out</span><span>Audit log</span>
+      </div>
+    </div>
+
+    <!-- Problem -->
+    <section class="section statement">
+      <p class="eyebrow reveal">The problem</p>
+      <h2 class="reveal">Gate registers. WhatsApp groups. Spreadsheets for dues. <em>It doesn't scale.</em></h2>
+      <p class="lede reveal">Most communities run on paper and chat threads. Guards call flats one by one, bills get chased by hand and complaints get lost. GlobaCity puts every resident, guard and manager on the same live system.</p>
+    </section>
+
+    <!-- Three apps -->
+    <section class="section" id="product">
+      <p class="eyebrow reveal">The product</p>
+      <h2 class="reveal">Three apps. <em>One system.</em></h2>
+      <div class="trio">
+        <article class="card glow reveal">
+          <span class="tag">Residents · Mobile app</span>
+          <h3>GlobaCity</h3>
+          <p>Everything about home, in one place.</p>
+          <ul>
+            <li>Approve visitors when they reach the gate</li>
+            <li>Share guest passes with a QR code on WhatsApp</li>
+            <li>Pay service charges and download tax invoices</li>
+            <li>Raise complaints with photos and track them</li>
+            <li>Book the clubhouse, gym or pool</li>
+            <li>Vote in polls, read notices, join events</li>
+          </ul>
+          <a class="link" data-link="app">Get the app <i>→</i></a>
+        </article>
+        <article class="card glow reveal">
+          <span class="tag">Guards · Android</span>
+          <h3>GlobaCity Guard</h3>
+          <p>A faster, safer gate.</p>
+          <ul>
+            <li>Scan QR passes in a second</li>
+            <li>Register walk-ins and ask the flat for approval</li>
+            <li>Check visitors, staff and daily help in and out</li>
+            <li>Start and end duty shifts with a handover log</li>
+            <li>See who is inside right now</li>
+          </ul>
+        </article>
+        <article class="card glow reveal">
+          <span class="tag">Management · Web</span>
+          <h3>Admin dashboard</h3>
+          <p>Run the whole community from one screen.</p>
+          <ul>
+            <li>Design towers and flats visually</li>
+            <li>Approve owners, tenants and family</li>
+            <li>Bill every flat in one go, track defaulters</li>
+            <li>Help desk, notices, polls, events, amenities</li>
+            <li>Staff roles: admin, finance, guard, auditor, board</li>
+          </ul>
+          <a class="link" data-link="admin" target="_blank" rel="noopener">Open admin portal <i>↗</i></a>
+        </article>
+      </div>
+    </section>
+
+    <!-- Bento -->
+    <section class="section" id="features">
+      <p class="eyebrow reveal">Features</p>
+      <h2 class="reveal">Everything a community needs. <em>Nothing it doesn't.</em></h2>
+      <div class="bento">
+        <article class="cell glow big reveal">
+          <span class="num">01</span>
+          <div class="ring-stage" aria-hidden="true">
+            <i></i><i></i><i></i>
+            <div class="mini-ring"><span class="avatar">A</span><div><strong>Ahmed · Guest</strong><small>Main gate</small></div><span class="yes">Allow</span></div>
+          </div>
+          <h3>The gate rings your phone</h3>
+          <p>When a visitor arrives, the resident's phone rings like a call. Allow, decline or leave at gate, in one tap. Every entry is logged.</p>
+        </article>
+        <article class="cell glow reveal">
+          <span class="num">02</span>
+          <h3>QR guest passes</h3>
+          <p>Invite a guest and share the pass with its QR code straight to WhatsApp.</p>
+          <div class="qr"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </article>
+        <article class="cell glow reveal">
+          <span class="num">03</span>
+          <h3>Bills with VAT</h3>
+          <p>Service charges in the local currency, tax invoices with TRN, receipts and defaulter tracking.</p>
+          <div class="amount">AED 3,150<span>.00</span></div>
+        </article>
+        <article class="cell glow reveal">
+          <span class="num">04</span>
+          <h3>Help desk</h3>
+          <p>Complaints with photos, categories, priorities and a full history until resolved.</p>
+        </article>
+        <article class="cell glow reveal">
+          <span class="num">05</span>
+          <h3>Amenity booking</h3>
+          <p>Clubhouse, gym, pool and courts. Slots, fees and approvals, all automatic.</p>
+          <div class="slots"><i>5 PM</i><i class="on">6 PM</i><i class="on">7 PM</i><i class="off">8 PM</i></div>
+        </article>
+        <article class="cell glow wide reveal">
+          <span class="num">06</span>
+          <h3>Building designer</h3>
+          <p>Draw towers floor by floor, copy a floor up the building, and see every existing flat with who lives there.</p>
+          <div class="floors">
+            <div><b></b><b class="o"></b><b></b><b class="o"></b><b class="p"></b><b></b></div>
+            <div><b class="o"></b><b></b><b class="o"></b><b class="o"></b><b></b><b class="o"></b></div>
+            <div><b></b><b class="o"></b><b class="p"></b><b></b><b class="o"></b><b></b></div>
+          </div>
+        </article>
+        <article class="cell glow reveal">
+          <span class="num">07</span>
+          <h3>Owners' votes</h3>
+          <p>Polls for everyone, or owners-only votes for association decisions. One vote per flat.</p>
+        </article>
+        <article class="cell glow reveal">
+          <span class="num">08</span>
+          <h3>Household</h3>
+          <p>Family, vehicles, pets and daily help with attendance and reviews.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- How it works -->
+    <section class="section" id="how">
+      <p class="eyebrow reveal">How it works</p>
+      <h2 class="reveal">Set up in days, <em>not months.</em></h2>
+      <ol class="steps">
+        <li class="reveal"><span>01</span><h3>Create the community</h3><p>Pick the country. Currency, phone code, timezone and tax are set for you.</p></li>
+        <li class="reveal"><span>02</span><h3>Design the buildings</h3><p>Add towers and flats in the visual designer, floor by floor.</p></li>
+        <li class="reveal"><span>03</span><h3>Invite residents</h3><p>Owners and tenants sign up with their phone and request their flat. You approve.</p></li>
+        <li class="reveal"><span>04</span><h3>Open the gate</h3><p>Guards sign in to the guard app. From day one, every visitor is on record.</p></li>
+      </ol>
+    </section>
+
+    <!-- Global -->
+    <section class="section global">
+      <div class="global-copy">
+        <p class="eyebrow reveal">Country independent</p>
+        <h2 class="reveal">Starts in Dubai. <em>Works anywhere.</em></h2>
+        <p class="lede reveal">Each community takes its rules from its country: currency and decimals, phone numbers, timezone, tax and the payment gateway. Adding a new market is configuration, not a rebuild.</p>
+      </div>
+      <div class="chips reveal">
+        <span>AED</span><span>+971</span><span>VAT 5%</span><span>Asia/Dubai</span>
+        <span>INR</span><span>+91</span><span>GST</span><span>SAR</span><span>+966</span><span>QAR</span><span>OMR</span><span>KWD 3 decimals</span>
+      </div>
+    </section>
+
+    <!-- Trust -->
+    <section class="section" id="trust">
+      <p class="eyebrow reveal">Security &amp; privacy</p>
+      <h2 class="reveal">Built for <em>UAE data protection</em> from day one.</h2>
+      <div class="trust">
+        <div class="t reveal"><h4>Tamper-evident audit log</h4><p>Every change and sign-in is recorded in a hash chain, with signed CSV export.</p></div>
+        <div class="t reveal"><h4>Two-factor for admins</h4><p>Authenticator codes for every management account, and a list of signed-in devices.</p></div>
+        <div class="t reveal"><h4>Roles that fit</h4><p>Admin, manager, finance, guard, read-only auditor and board. Everyone sees only what they should.</p></div>
+        <div class="t reveal"><h4>PDPL ready</h4><p>Consent at sign-up, opt-in directory, download my data, delete my account.</p></div>
+        <div class="t reveal"><h4>Automatic clean-up</h4><p>Old visitor details are erased on a schedule the community sets.</p></div>
+        <div class="t reveal"><h4>Tax invoices</h4><p>Invoices keep the currency and tax rate at the time of issue, with the community's TRN.</p></div>
+      </div>
+    </section>
+
+    <!-- Demo video -->
+    <section class="section" id="demo">
+      <p class="eyebrow reveal">See it in action</p>
+      <h2 class="reveal">Two minutes. <em>The whole product.</em></h2>
+      <div class="video reveal" id="video">
+        <div class="video-empty">
+          <span class="play"></span>
+          <strong>Demo video coming soon</strong>
+          <small>In the meantime, open the admin portal to look around.</small>
+        </div>
+      </div>
+    </section>
+
+    <!-- Roadmap -->
+    <section class="section">
+      <p class="eyebrow reveal">On the roadmap</p>
+      <h2 class="reveal">What's <em>next.</em></h2>
+      <div class="roadmap">
+        <div class="r reveal"><span class="soon">Planned</span><h4>Mollak &amp; Noqodi</h4><p>Dubai owners' association register and service-charge payments, for RERA-licensed managers.</p></div>
+        <div class="r reveal"><span class="soon">Planned</span><h4>Arabic</h4><p>Full right-to-left Arabic across all three apps.</p></div>
+        <div class="r reveal"><span class="soon">Planned</span><h4>UAE PASS sign-in</h4><p>Sign in with the national digital identity.</p></div>
+        <div class="r reveal"><span class="soon">Planned</span><h4>SMS &amp; push alerts</h4><p>Gate alerts that reach the phone even when the app is closed.</p></div>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="section final" id="contact">
+      <div class="final-card glow reveal">
+        <h2>Ready to run your community <em>the easy way?</em></h2>
+        <p class="lede">Take a look around the admin portal, or talk to us for a guided demo with your own buildings.</p>
+        <div class="cta-row center">
+          <a class="btn btn-primary" data-link="admin" target="_blank" rel="noopener">Open admin portal <i>↗</i></a>
+          <a class="btn btn-ghost" data-link="email" hidden>Email us</a>
+          <a class="btn btn-ghost" data-link="whatsapp" target="_blank" rel="noopener" hidden>WhatsApp</a>
+        </div>
+        <p class="small muted" id="contact-fallback">Ask your GlobaCity contact for a demo login.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <a href="#top" class="logo"><img src="icon.svg" alt="" width="22" height="22" /><span>Globa<b>City</b></span></a>
+    <span class="muted">Gated-community software · © <span id="year"></span></span>
+    <a data-link="admin" target="_blank" rel="noopener">Admin portal ↗</a>
+  </footer>
+</body>
+</html>

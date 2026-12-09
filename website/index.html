@@ -45,7 +45,7 @@
     <!-- Hero -->
     <section class="hero">
       <div class="hero-copy">
-        <span class="pill reveal"><span class="dot"></span>Built for Dubai. Ready for anywhere.</span>
+        <span class="pill reveal"><span class="dot"></span>Any country. Any currency. Any community.</span>
         <h1 class="reveal">Your community,<br /><em>on autopilot.</em></h1>
         <p class="lede reveal">One app for residents, one for guards and one dashboard for management. Visitors, bills, complaints and bookings, finally in one place.</p>
         <div class="cta-row reveal">
@@ -61,12 +61,12 @@
 
       <div class="hero-visual reveal" aria-hidden="true">
         <div class="dash-mock">
-          <div class="dash-top"><i></i><i></i><i></i><span>Amal Community · Overview</span></div>
+          <div class="dash-top"><i></i><i></i><i></i><span>Lakeside Residences · Overview</span></div>
           <div class="dash-body">
             <div class="dash-side"><b></b><b class="on"></b><b></b><b></b><b></b><b></b></div>
             <div class="dash-main">
               <div class="kpis">
-                <div><small>Collected</small><strong>AED 84.2k</strong></div>
+                <div><small>Collected</small><strong data-money="84200" data-compact>84.2k</strong></div>
                 <div><small>Open tickets</small><strong>7</strong></div>
                 <div><small>Inside now</small><strong>23</strong></div>
               </div>
@@ -79,21 +79,21 @@
         <div class="phone">
           <div class="notch"></div>
           <div class="screen">
-            <div class="ph-head"><small>Al Noor · 1204</small><strong>Good evening, Sara</strong></div>
+            <div class="ph-head"><small>Tower A · 1204</small><strong>Good evening, Sara</strong></div>
             <div class="ring">
               <div class="ring-pulse"></div>
-              <div class="ring-top"><span class="avatar">N</span><div><strong>Noon delivery</strong><small>Main gate · waiting</small></div></div>
+              <div class="ring-top"><span class="avatar">F</span><div><strong>Food delivery</strong><small>Main gate · waiting</small></div></div>
               <div class="ring-actions"><span class="no">Decline</span><span class="gate">Leave at gate</span><span class="yes">Allow</span></div>
             </div>
             <div class="ph-tiles">
               <span><b class="t1"></b>Invite</span><span><b class="t2"></b>Pay</span><span><b class="t3"></b>Help desk</span>
               <span><b class="t4"></b>Book</span><span><b class="t5"></b>Polls</span><span><b class="t6"></b>SOS</span>
             </div>
-            <div class="ph-card"><small>Service charge · Q4</small><strong>AED 3,150.00</strong><span>Pay now</span></div>
+            <div class="ph-card"><small>Service charge · Q4</small><strong data-money="3150">3,150.00</strong><span>Pay now</span></div>
           </div>
         </div>
 
-        <div class="float f1"><span class="ok"></span>Payment received · AED 1,250</div>
+        <div class="float f1"><span class="ok"></span>Payment received · <b data-money="1250">1,250.00</b></div>
         <div class="float f2"><span class="info"></span>Clubhouse booked · Fri 6 PM</div>
         <div class="float f3"><span class="warn"></span>Ticket #482 · Lift B resolved</div>
       </div>
@@ -102,10 +102,10 @@
     <!-- Marquee -->
     <div class="marquee" aria-hidden="true">
       <div class="track">
-        <span>Visitor approvals</span><span>QR guest passes</span><span>Service charges</span><span>VAT invoices</span>
+        <span>Visitor approvals</span><span>QR guest passes</span><span>Service charges</span><span>Tax invoices</span>
         <span>Help desk</span><span>Amenity booking</span><span>Owners' votes</span><span>Notices</span><span>Guard shifts</span>
         <span>Daily help</span><span>Move in / out</span><span>Audit log</span>
-        <span>Visitor approvals</span><span>QR guest passes</span><span>Service charges</span><span>VAT invoices</span>
+        <span>Visitor approvals</span><span>QR guest passes</span><span>Service charges</span><span>Tax invoices</span>
         <span>Help desk</span><span>Amenity booking</span><span>Owners' votes</span><span>Notices</span><span>Guard shifts</span>
         <span>Daily help</span><span>Move in / out</span><span>Audit log</span>
       </div>
@@ -187,14 +187,15 @@
         </article>
         <article class="cell glow reveal">
           <span class="num">03</span>
-          <h3>Bills with VAT</h3>
-          <p>Service charges in the local currency, tax invoices with TRN, receipts and defaulter tracking.</p>
-          <div class="amount">AED 3,150<span>.00</span></div>
+          <h3>Bills in any currency</h3>
+          <p>Service charges in the local currency, tax invoices, receipts and defaulter tracking.</p>
+          <div class="amount" data-money="3150">3,150.00</div>
         </article>
         <article class="cell glow reveal">
           <span class="num">04</span>
           <h3>Help desk</h3>
           <p>Complaints with photos, categories, priorities and a full history until resolved.</p>
+          <div class="track-steps"><span class="done">Raised</span><i></i><span class="done">Assigned</span><i></i><span class="now">Resolved</span></div>
         </article>
         <article class="cell glow reveal">
           <span class="num">05</span>
@@ -216,11 +217,13 @@
           <span class="num">07</span>
           <h3>Owners' votes</h3>
           <p>Polls for everyone, or owners-only votes for association decisions. One vote per flat.</p>
+          <div class="poll"><div style="--w:68%"><span>Yes</span><b>68%</b></div><div style="--w:24%"><span>No</span><b>24%</b></div><div style="--w:8%"><span>Abstain</span><b>8%</b></div></div>
         </article>
         <article class="cell glow reveal">
           <span class="num">08</span>
           <h3>Household</h3>
           <p>Family, vehicles, pets and daily help with attendance and reviews.</p>
+          <div class="house-icons"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 17h2v-4l-2-5H5l-2 5v4h2"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/><path d="M9.5 17h5"/></svg><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="4" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="20" cy="16" r="2"/><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.05Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z"/></svg><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13 11 9-9"/><path d="M14.6 12.6c.8.8.9 2.1.2 3L10 21l-7-7 5.4-4.8c.9-.7 2.2-.6 3 .2Z"/><path d="m6.8 15.6 1.6 1.6"/></svg></div>
         </article>
       </div>
     </section>
@@ -230,10 +233,10 @@
       <p class="eyebrow reveal">How it works</p>
       <h2 class="reveal">Set up in days, <em>not months.</em></h2>
       <ol class="steps">
-        <li class="reveal"><span>01</span><h3>Create the community</h3><p>Pick the country. Currency, phone code, timezone and tax are set for you.</p></li>
-        <li class="reveal"><span>02</span><h3>Design the buildings</h3><p>Add towers and flats in the visual designer, floor by floor.</p></li>
-        <li class="reveal"><span>03</span><h3>Invite residents</h3><p>Owners and tenants sign up with their phone and request their flat. You approve.</p></li>
-        <li class="reveal"><span>04</span><h3>Open the gate</h3><p>Guards sign in to the guard app. From day one, every visitor is on record.</p></li>
+        <li class="reveal"><span>01</span><div class="step-ico"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></div><h3>Create the community</h3><p>Pick the country. Currency, phone code, timezone and tax are set for you.</p></li>
+        <li class="reveal"><span>02</span><div class="step-ico"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01M12 6h.01M16 6h.01M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01"/></svg></div><h3>Design the buildings</h3><p>Add towers and flats in the visual designer, floor by floor.</p></li>
+        <li class="reveal"><span>03</span><div class="step-ico"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg></div><h3>Invite residents</h3><p>Owners and tenants sign up with their phone and request their flat. You approve.</p></li>
+        <li class="reveal"><span>04</span><div class="step-ico"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-8h6v8"/></svg></div><h3>Open the gate</h3><p>Guards sign in to the guard app. From day one, every visitor is on record.</p></li>
       </ol>
     </section>
 
@@ -241,26 +244,57 @@
     <section class="section global">
       <div class="global-copy">
         <p class="eyebrow reveal">Country independent</p>
-        <h2 class="reveal">Starts in Dubai. <em>Works anywhere.</em></h2>
-        <p class="lede reveal">Each community takes its rules from its country: currency and decimals, phone numbers, timezone, tax and the payment gateway. Adding a new market is configuration, not a rebuild.</p>
+        <h2 class="reveal">One platform. <em>Any country.</em></h2>
+        <p class="lede reveal">Each community takes its rules from its country: currency and decimals, phone numbers, timezone, tax and the payment gateway. Opening a new market is configuration, not a rebuild.</p>
+        <ul class="facts reveal">
+          <li><b>Currency</b><span>Bills, receipts and decimals in the local money</span></li>
+          <li><b>Phone</b><span>Country codes and number lengths checked for you</span></li>
+          <li><b>Time</b><span>Gate logs and bookings in the community's timezone</span></li>
+          <li><b>Tax</b><span>Rate and tax ID kept on every invoice</span></li>
+        </ul>
       </div>
-      <div class="chips reveal">
-        <span>AED</span><span>+971</span><span>VAT 5%</span><span>Asia/Dubai</span>
-        <span>INR</span><span>+91</span><span>GST</span><span>SAR</span><span>+966</span><span>QAR</span><span>OMR</span><span>KWD 3 decimals</span>
+      <div class="globe-wrap reveal" aria-hidden="true">
+        <svg class="globe" viewBox="0 0 400 400">
+          <defs>
+            <radialGradient id="gFill" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#1e3a8a" stop-opacity=".55"/><stop offset="1" stop-color="#020617" stop-opacity=".2"/></radialGradient>
+            <linearGradient id="gArc" x1="0" x2="1"><stop offset="0" stop-color="#38bdf8" stop-opacity="0"/><stop offset=".5" stop-color="#38bdf8"/><stop offset="1" stop-color="#a78bfa" stop-opacity="0"/></linearGradient>
+            <clipPath id="gClip"><circle cx="200" cy="200" r="150"/></clipPath>
+          </defs>
+          <circle cx="200" cy="200" r="150" fill="url(#gFill)" stroke="rgba(148,163,184,.35)"/>
+          <g clip-path="url(#gClip)" fill="none" stroke="rgba(148,163,184,.22)">
+            <ellipse cx="200" cy="200" rx="150" ry="22"/><ellipse cx="200" cy="140" rx="138" ry="20"/><ellipse cx="200" cy="260" rx="138" ry="20"/>
+            <ellipse cx="200" cy="85" rx="100" ry="14"/><ellipse cx="200" cy="315" rx="100" ry="14"/>
+            <ellipse class="mer" cx="200" cy="200" rx="150" ry="150"><animate attributeName="rx" values="150;0;150" dur="12s" repeatCount="indefinite"/></ellipse>
+            <ellipse class="mer" cx="200" cy="200" rx="100" ry="150"><animate attributeName="rx" values="100;0;100;150;100" keyTimes="0;.33;.66;.83;1" dur="12s" repeatCount="indefinite"/></ellipse>
+            <ellipse class="mer" cx="200" cy="200" rx="50" ry="150"><animate attributeName="rx" values="50;0;150;50" keyTimes="0;.17;.67;1" dur="12s" repeatCount="indefinite"/></ellipse>
+          </g>
+          <g fill="none" stroke="url(#gArc)" stroke-width="2" stroke-linecap="round">
+            <path class="arc" d="M110 170 Q180 60 285 150"/>
+            <path class="arc a2" d="M150 270 Q240 200 300 250"/>
+            <path class="arc a3" d="M120 230 Q150 120 220 110"/>
+          </g>
+          <g class="nodes">
+            <circle cx="110" cy="170" r="4"/><circle cx="285" cy="150" r="4"/><circle cx="150" cy="270" r="4"/>
+            <circle cx="300" cy="250" r="4"/><circle cx="220" cy="110" r="4"/><circle cx="120" cy="230" r="4"/>
+          </g>
+        </svg>
+        <span class="orbit o1">USD</span><span class="orbit o2">+44</span><span class="orbit o3">EUR</span>
+        <span class="orbit o4">Any timezone</span><span class="orbit o5">INR</span><span class="orbit o6">Tax 5%</span>
+        <span class="orbit o7">+1</span><span class="orbit o8">SGD</span>
       </div>
     </section>
 
     <!-- Trust -->
     <section class="section" id="trust">
       <p class="eyebrow reveal">Security &amp; privacy</p>
-      <h2 class="reveal">Built for <em>UAE data protection</em> from day one.</h2>
+      <h2 class="reveal">Privacy built in, <em>from day one.</em></h2>
       <div class="trust">
-        <div class="t reveal"><h4>Tamper-evident audit log</h4><p>Every change and sign-in is recorded in a hash chain, with signed CSV export.</p></div>
-        <div class="t reveal"><h4>Two-factor for admins</h4><p>Authenticator codes for every management account, and a list of signed-in devices.</p></div>
-        <div class="t reveal"><h4>Roles that fit</h4><p>Admin, manager, finance, guard, read-only auditor and board. Everyone sees only what they should.</p></div>
-        <div class="t reveal"><h4>PDPL ready</h4><p>Consent at sign-up, opt-in directory, download my data, delete my account.</p></div>
-        <div class="t reveal"><h4>Automatic clean-up</h4><p>Old visitor details are erased on a schedule the community sets.</p></div>
-        <div class="t reveal"><h4>Tax invoices</h4><p>Invoices keep the currency and tax rate at the time of issue, with the community's TRN.</p></div>
+        <div class="t reveal"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><h4>Tamper-evident audit log</h4><p>Every change and sign-in is recorded in a hash chain, with signed CSV export.</p></div>
+        <div class="t reveal"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><h4>Two-factor for admins</h4><p>Authenticator codes for every management account, and a list of signed-in devices.</p></div>
+        <div class="t reveal"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><h4>Roles that fit</h4><p>Admin, manager, finance, guard, read-only auditor and board. Everyone sees only what they should.</p></div>
+        <div class="t reveal"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg><h4>Data protection ready</h4><p>Consent at sign-up, opt-in directory, download my data, delete my account.</p></div>
+        <div class="t reveal"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><h4>Automatic clean-up</h4><p>Old visitor details are erased on a schedule the community sets.</p></div>
+        <div class="t reveal"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg><h4>Tax invoices</h4><p>Invoices keep the currency and tax rate at the time of issue, with the community's tax ID.</p></div>
       </div>
     </section>
 
@@ -282,10 +316,10 @@
       <p class="eyebrow reveal">On the roadmap</p>
       <h2 class="reveal">What's <em>next.</em></h2>
       <div class="roadmap">
-        <div class="r reveal"><span class="soon">Planned</span><h4>Mollak &amp; Noqodi</h4><p>Dubai owners' association register and service-charge payments, for RERA-licensed managers.</p></div>
-        <div class="r reveal"><span class="soon">Planned</span><h4>Arabic</h4><p>Full right-to-left Arabic across all three apps.</p></div>
-        <div class="r reveal"><span class="soon">Planned</span><h4>UAE PASS sign-in</h4><p>Sign in with the national digital identity.</p></div>
-        <div class="r reveal"><span class="soon">Planned</span><h4>SMS &amp; push alerts</h4><p>Gate alerts that reach the phone even when the app is closed.</p></div>
+        <div class="r reveal"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"/></svg><span class="soon">Planned</span><h4>Registry integrations</h4><p>Connect to local property registers and payment gateways, country by country.</p></div>
+        <div class="r reveal"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg><span class="soon">Planned</span><h4>More languages</h4><p>Including full right-to-left layouts across all three apps.</p></div>
+        <div class="r reveal"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2.5"/><path d="M14 10h4M14 14h4"/></svg><span class="soon">Planned</span><h4>National ID sign-in</h4><p>Sign in with government digital identity where it exists.</p></div>
+        <div class="r reveal"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="soon">Planned</span><h4>SMS &amp; push alerts</h4><p>Gate alerts that reach the phone even when the app is closed.</p></div>
       </div>
     </section>
 

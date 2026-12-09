@@ -29,6 +29,25 @@
     }
   }
 
+  // Amounts cycle through currencies: the same product, anywhere -----------------
+  const money = [...$$('[data-money]')];
+  const CURRENCIES = ['USD', 'EUR', 'GBP', 'INR', 'SGD', 'AED', 'AUD'];
+  const fmt = (el, cur) => {
+    const n = Number(el.dataset.money);
+    const opts = { style: 'currency', currency: cur, currencyDisplay: 'narrowSymbol' };
+    if ('compact' in el.dataset) Object.assign(opts, { notation: 'compact', maximumFractionDigits: 1 });
+    try { return new Intl.NumberFormat('en', opts).format(n); } catch (_) { return `${cur} ${n}`; }
+  };
+  let ci = 0;
+  money.forEach((el) => { el.textContent = fmt(el, CURRENCIES[0]); });
+  if (money.length && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    setInterval(() => {
+      ci = (ci + 1) % CURRENCIES.length;
+      money.forEach((el) => el.classList.add('swap'));
+      setTimeout(() => money.forEach((el) => { el.textContent = fmt(el, CURRENCIES[ci]); el.classList.remove('swap'); }), 350);
+    }, 2800);
+  }
+
   // Reveal on scroll ------------------------------------------------------------
   const items = $$('.reveal');
   if ('IntersectionObserver' in window) {
